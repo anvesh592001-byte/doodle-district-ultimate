@@ -26,7 +26,7 @@ let mapKey = knownMap(localStorage.getItem('doodle_map') || 'district');
 let level = buildLevel(R.scene, world, mapKey, { arena: false });
 let nav = new NavGrid(world, level.bounds, 1).build();
 let loadedKey = mapKey, arenaLoaded = false;
-audio.setTune(mapKey === 'mexico' ? 'mexico' : 'district');
+audio.setTune('district');
 // the map in play: solo uses the picked map, a match uses the host's choice; a rebuild wipes broken props
 function setLevel(key, on, force = false) {
   if (!force && key === loadedKey && on === arenaLoaded) return; loadedKey = key; arenaLoaded = on;
@@ -34,7 +34,7 @@ function setLevel(key, on, force = false) {
   level.animated.length = 0; world.clear();
   level = buildLevel(R.scene, world, key, { arena: on }); nav = new NavGrid(world, level.bounds, 1).build();
   ctx.level = level; ctx.nav = nav; if (window.__game) { window.__game.level = level; window.__game.nav = nav; }
-  audio.setTune(key === 'mexico' ? 'mexico' : 'district');
+  audio.setTune('district');
 }
 const setArena = (on) => setLevel(knownMap(net.active ? (lobby.map || mapKey) : mapKey), on);
 const input = new Input(canvas);
@@ -182,7 +182,6 @@ const pmat = { ammo: makeInkMaterial({ ink: INK.BLUE }), health: makeInkMaterial
 function makePickup(kind) {
   const g = new THREE.Group();
   if (kind === 'ammo') { g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.5, 10), pmat.ammo)); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.16, 8), pmat.cap); c.position.y = 0.33; g.add(c); const l = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.02), pmat.cap); l.position.set(0, 0, 0.24); g.add(l); }
-  else if (level.key === 'mexico') { const sh = new THREE.CylinderGeometry(0.42, 0.42, 0.22, 12, 1, false, 0, Math.PI); sh.rotateZ(Math.PI / 2); sh.rotateX(-Math.PI / 2); g.add(new THREE.Mesh(sh, pmat.shell)); const f = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.2), pmat.health); f.position.y = 0.02; g.add(f); const m = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.08, 0.14), pmat.cap); m.position.y = 0.1; g.add(m); }
   else { g.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.2, 0.2), pmat.health), new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.6, 0.2), pmat.health)); }
   return g;
 }
@@ -194,7 +193,7 @@ function spawnPickup(kind, pos, id = null) {
 }
 function removePickup(p) { R.scene.remove(p.mesh); const i = pickups.indexOf(p); if (i >= 0) pickups.splice(i, 1); }
 function collectPickup(p) {
-  if (p.kind === 'ammo') { player.addAmmoAll(0.4); player.grenades = Math.min(player.maxGrenades, player.grenades + 1); hud.kill('+Ammo · +Grenade', 0); } else { player.hp = Math.min(player.maxHp, player.hp + 35); hud.kill(level.key === 'mexico' ? 'Taco · +35 HP' : '+35 HP', 0); }
+  if (p.kind === 'ammo') { player.addAmmoAll(0.4); player.grenades = Math.min(player.maxGrenades, player.grenades + 1); hud.kill('+Ammo · +Grenade', 0); } else { player.hp = Math.min(player.maxHp, player.hp + 35); hud.kill('+35 HP', 0); }
   audio.pickup(); effects.strokeBurst(p.mesh.position, p.kind === 'ammo' ? INK.BLUE : INK.GREEN, 12, 4, { life: 0.3 });
 }
 function updatePickups(dt) {
@@ -789,14 +788,17 @@ function campaignHTML() {
     <div class="row"><button type="button" class="alt" id="campBackBtn">BackMain Menu</button></div>`;
 }
 function onlineHTML() {
-  return `<h1>Online</h1><h2>Free-for-All · First to ${FFA_TARGET} kills · Up to 10 players</h2>
+  return `<h1>Online</h1><h2>Free-for-All · First to ${FFA_TARGET} kills · Up to ${net.maxPlayers} players</h2>
     <div class="online" id="online">
-      <div class="row"><span>Your Name</span><input type="text" class="namebox" id="setName" maxlength="14" value="${esc(myName)}"></div>
-      <div class="row"><button type="button" class="big" id="quickBtn">Quick Match</button><span class="hint">Auto-join an open lobby, or create one for you</span></div>
-      <div class="row split"><span>or</span></div>
-      <div class="row"><button type="button" id="createBtn">Create Lobby</button><div class="radio"><label><input type="radio" name="vis" value="public" ${lobby.isPublic ? 'checked' : ''}> Public</label><label><input type="radio" name="vis" value="private" ${lobby.isPublic ? '' : 'checked'}> Private · Friends only</label></div></div>
-      <div class="row"><span>Have a code?</span><input type="text" id="codeBox" placeholder="Code" maxlength="5" autocomplete="off"><button type="button" id="joinBtn">Join</button></div>
-      <div class="lobbylist" id="lobbylist"><div class="row"><span>PublicLobby</span><button type="button" class="alt" id="refreshBtn">Refresh</button></div><div class="rows" id="lobbyRows">${lobbyListHTML()}</div></div>
+      <div class="row"><span>Your Name</span><input type="text" class="namebox" id="setName" maxlength="14" value="${esc(myName)}" placeholder="Enter your name"></div>
+      <div class="row split">
+        <button type="button" class="big" id="quickBtn">Quick Match<i>Auto-find an open lobby</i></button>
+        <button type="button" class="big" id="createBtn">Create a Room<i>Host your own lobby</i></button>
+      </div>
+      <div class="row"><div class="radio"><label><input type="radio" name="vis" value="public" ${lobby.isPublic ? 'checked' : ''}> Public — anyone can join</label><label><input type="radio" name="vis" value="private" ${lobby.isPublic ? '' : 'checked'}> Private — friends only, share the code</label></div></div>
+      <div class="row split"><span>Or join with a code</span></div>
+      <div class="row"><input type="text" id="codeBox" placeholder="Code" maxlength="5" autocomplete="off"><button type="button" id="joinBtn">Join Room</button></div>
+      <div class="lobbylist" id="lobbylist"><div class="row split"><span>Public Lobbies</span><button type="button" class="alt" id="refreshBtn">Refresh</button></div><div class="rows" id="lobbyRows">${lobbyListHTML()}</div></div>
       <div class="status" id="status">${esc(lobby.status || '')}</div>
       ${lobby.rejoinCode ? `<div class="row"><button type="button" class="big" id="rejoinBtn">Rejoin ${esc(lobby.rejoinCode)}</button></div>` : ''}
       <div class="row"><button type="button" class="alt" id="backBtn">Back</button></div>
@@ -818,8 +820,8 @@ let lobbyList = null, listBusy = false;
 function lobbyListHTML() {
   if (listBusy) return '<div class="hint">Searching…</div>';
   if (!lobbyList) return '<div class="hint">Click "Refresh" to find open lobbies</div>';
-  if (!lobbyList.length) return '<div class="hint">click「Quick Match」 toJoinLobby</div>';
-  return lobbyList.map((l) => `<div class="lobbyrow"><span class="code">${esc(l.code)}</span><span>${esc(l.hostName || 'Someone')} sLobby</span><span>${l.players}/${l.max}${l.inMatch ? ' ·  in match' : ''}</span>${l.full ? '<span class="status">Full</span>' : `<button type="button" data-join="${esc(l.code)}">Join</button>`}</div>`).join('');
+  if (!lobbyList.length) return '<div class="hint">No open lobbies · click "Quick Match" to create one</div>';
+  return lobbyList.map((l) => `<div class="lobbyrow"><span class="code">${esc(l.code)}</span><span>${esc(l.hostName || 'Someone')}'s Lobby</span><span>${l.players}/${l.max}${l.inMatch ? ' ·  in match' : ''}</span>${l.full ? '<span class="status">Full</span>' : `<button type="button" data-join="${esc(l.code)}">Join</button>`}</div>`).join('');
 }
 async function refreshLobbies() {
   if (listBusy || net.active) return; listBusy = true; const box = hud.el.panel.querySelector('#lobbyRows'); if (box) box.innerHTML = lobbyListHTML();
@@ -887,7 +889,7 @@ function showCampaignResults() {
     <div class="campresult">
       <div class="mission-name">${mission.name} · ${mission.blurb}</div>
       <div class="stars">${starStr}</div>
-      ${won ? `<div class="stats">Time: <b>${Math.round(c.timer)}</b> s · Kills <b>${game.kills}</b> · Objective ${c.objective}${reasons ? '<br>' + reasons : ''}</div>` : `<div class="stats">You fell on "${mission.name}」· try again</div>`}
+      ${won ? `<div class="stats">Time: <b>${Math.round(c.timer)}</b> s · Kills <b>${game.kills}</b> · Objective ${c.objective}${reasons ? '<br>' + reasons : ''}</div>` : `<div class="stats">You fell on "${mission.name}" · try again</div>`}
       <div class="campstars-total">Campaign Stars: <b>${total}</b> / ${maxStars()}</div>
     </div>
     ${won ? `<div class="online menubtn"><div class="row"><button type="button" class="big" id="retryBtn">Retry</button><button type="button" class="alt" id="nextBtn">${MISSIONS.findIndex((m) => m.id === mission.id) + 1 < MISSIONS.length ? 'Next' : 'BackMain Menu'}</button></div></div>` : ''}

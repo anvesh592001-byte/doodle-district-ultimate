@@ -10,7 +10,9 @@
 // a local dev server gets its own namespace so testing can never wander into a live lobby
 const LOCAL = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const PREFIX = LOCAL ? 'doodledev-' : 'doodledistrict-';
-const PUBLIC_SLOTS = 16;
+// a small, fixed set of public slots: opening too many WebRTC peers at once floods the
+// signalling server and freezes the page, so keep this modest (4 slots = up to 16 probes)
+const PUBLIC_SLOTS = 4;
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const makeCode = () => Array.from({ length: 5 }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join('');
 const PEER_OPTS = { debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } };
