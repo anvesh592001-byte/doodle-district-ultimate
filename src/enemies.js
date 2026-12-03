@@ -198,7 +198,8 @@ class Projectiles {
     audio.explosion(point);
     const P = ctx.player;
     const d = P.center.distanceTo(point);
-    if (d < R && P.alive) { P.takeDamage(p.dmg * (1 - d / R), point); P.knockback(_v.subVectors(P.center, point).normalize(), 7); }
+    // a blast fired by the local player never hurts them — only enemy or deflected blasts do
+    if (d < R && P.alive && !p.fromPlayer) { P.takeDamage(p.dmg * (1 - d / R), point); P.knockback(_v.subVectors(P.center, point).normalize(), 7); }
     if (!this.mgr.mirror) {
       this.mgr.blastEnemies(point, R, p.dmg * 1.5, p.owner);
       if (ctx.blastBreakables) ctx.blastBreakables(point, R);
