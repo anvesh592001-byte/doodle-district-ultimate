@@ -105,7 +105,46 @@ function createBuilder(scene, world) {
       L.animated.push({ mesh: m, update: (t) => { const a = t * sp + ph; m.position.set(Math.cos(a) * r, h + Math.sin(a * 2.3) * 3, Math.sin(a) * r * 0.7); m.lookAt(Math.cos(a + 0.05) * r, h + Math.sin((a + 0.05) * 2.3) * 3, Math.sin(a + 0.05) * r * 0.7); m.rotateZ(Math.sin(a * 3) * 0.6); } });
     }
   }
-  return { L, addGeo, collider, box, slab, wallX, wallZ, stairs, rail, cyl, sphere, ring, spawn, sniper, pickup, finish, planes, scene, world };
+  // ---------------- breakable props, shared by every map ----------------
+  const mat = (ink, fill = false) => makeInkMaterial({ ink, fill, side: fill ? THREE.DoubleSide : THREE.FrontSide });
+  const mesh = (geo, ink, fill = false) => new THREE.Mesh(geo, mat(ink, fill));
+  const breakable = (kind, x, y, z, w, h, d, build, o = {}) => {
+    const g = new THREE.Group(); build(g); g.position.set(x, y, z); scene.add(g); L.meshes.push(g);
+    const br = { id: L.breakables.length, kind, group: g, hp: o.hp ?? 1, pos: new THREE.Vector3(x, y + h / 2, z), alive: true, ink: o.ink ?? INK.ORANGE, box: null };
+    br.box = collider(x, y, z, w, h, d, { noNav: true }); br.box.data.breakable = br; L.breakables.push(br); return br;
+  };
+  const pot = (x, z, big = false) => breakable('pot', x, 0, z, big ? 1.2 : 0.9, big ? 1.3 : 0.9, big ? 1.2 : 0.9, (g) => {
+    const r = big ? 0.55 : 0.4, h = big ? 1.2 : 0.85;
+    g.add(mesh(new THREE.CylinderGeometry(r * 0.75, r, h, 9).translate(0, h / 2, 0), INK.ORANGE)); g.add(mesh(new THREE.TorusGeometry(r * 0.72, 0.05, 5, 12).rotateX(Math.PI / 2).translate(0, h, 0), INK.BLACK));
+    g.add(mesh(new THREE.TorusGeometry(r * 0.98, 0.04, 4, 12).rotateX(Math.PI / 2).translate(0, h * 0.45, 0), INK.PINK));
+  }, { hp: 1, ink: INK.ORANGE });
+  const crate = (x, z) => breakable('crate', x, 0, z, 1.1, 1.1, 1.1, (g) => {
+    g.add(mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1).translate(0, 0.55, 0), INK.BLUE)); for (const k of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(1.14, 0.12, 0.12).translate(0, 0.55 + k * 0.35, 0.56), INK.BLACK));
+  }, { hp: 30, ink: INK.BLUE });
+  const barrel = (x, z) => breakable('barrel', x, 0, z, 1.1, 1.2, 1.1, (g) => {
+    g.add(mesh(new THREE.CylinderGeometry(0.5, 0.45, 1.2, 10).translate(0, 0.6, 0), INK.ORANGE)); for (const y of [0.25, 0.95]) g.add(mesh(new THREE.TorusGeometry(0.5, 0.04, 4, 14).rotateX(Math.PI / 2).translate(0, y, 0), INK.BLACK));
+  }, { hp: 30, ink: INK.ORANGE });
+  const cactus = (x, z, h = 2.6) => breakable('cactus', x, 0, z, 0.9, h, 0.9, (g) => {
+    g.add(mesh(new THREE.CylinderGeometry(0.28, 0.34, h, 8).translate(0, h / 2, 0), INK.GREEN));
+    g.add(mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.9, 7).translate(0.6, h * 0.55, 0), INK.GREEN)); g.add(mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.7, 7).rotateZ(Math.PI / 2).translate(0.35, h * 0.38, 0), INK.GREEN));
+    g.add(mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.7, 7).translate(-0.55, h * 0.7, 0), INK.GREEN)); g.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.6, 7).rotateZ(Math.PI / 2).translate(-0.3, h * 0.55, 0), INK.GREEN));
+    g.add(mesh(new THREE.SphereGeometry(0.16, 6, 5).translate(0, h + 0.05, 0), INK.PINK));
+  }, { hp: 40, ink: INK.GREEN });
+  const pinata = (x, y, z) => breakable('pinata', x, y, z, 1.1, 0.9, 0.6, (g) => {
+    g.add(mesh(new THREE.BoxGeometry(0.9, 0.5, 0.45).translate(0, 0.55, 0), INK.PINK)); for (const k of [-0.3, 0, 0.3]) g.add(mesh(new THREE.BoxGeometry(0.1, 0.52, 0.47).translate(k, 0.55, 0), k ? INK.GREEN : INK.ORANGE));
+    g.add(mesh(new THREE.BoxGeometry(0.34, 0.3, 0.3).translate(0.6, 0.72, 0), INK.PINK)); g.add(mesh(new THREE.BoxGeometry(0.1, 0.22, 0.08).translate(0.62, 0.95, 0.1), INK.ORANGE)); g.add(mesh(new THREE.BoxGeometry(0.1, 0.22, 0.08).translate(0.62, 0.95, -0.1), INK.ORANGE));
+    for (const [lx, lz] of [[-0.3, 0.15], [-0.3, -0.15], [0.3, 0.15], [0.3, -0.15]]) g.add(mesh(new THREE.BoxGeometry(0.12, 0.34, 0.12).translate(lx, 0.15, lz), INK.PINK));
+    g.add(mesh(new THREE.BoxGeometry(0.03, 2.2, 0.03).translate(0, 1.85, 0), INK.BLACK));
+  }, { hp: 1, ink: INK.PINK });
+  // ---------------- sky decorations: a sun with rays, distant mesa silhouettes ----------------
+  const sky = (o = {}) => {
+    const sunX = o.sunX ?? 70, sunY = o.sunY ?? 95, sunZ = o.sunZ ?? -150;
+    addGeo(new THREE.SphereGeometry(14, 14, 10).translate(sunX, sunY, sunZ), INK.ORANGE);
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; const g = new THREE.BoxGeometry(7, 0.9, 0.9); g.rotateZ(a); g.translate(sunX + Math.cos(a) * 21, sunY + Math.sin(a) * 21, sunZ); addGeo(g, INK.ORANGE); }
+    const far = o.far || [[-120, -160, 60, 30], [40, -190, 90, 36], [150, -120, 70, 26], [-170, 60, 50, 24], [160, 90, 80, 30], [-60, 190, 100, 34]];
+    for (const [x, z, w, h] of far) { addGeo(new THREE.BoxGeometry(w, h, 30).translate(x, h / 2, z), INK.BLUE); addGeo(new THREE.BoxGeometry(w * 0.6, h * 0.5, 22).translate(x, h + h * 0.25, z), INK.BLUE); }
+  };
+  return { L, addGeo, collider, box, slab, wallX, wallZ, stairs, rail, cyl, sphere, ring, spawn, sniper, pickup, finish, planes, scene, world, mat, mesh, breakable, pot, crate, barrel, cactus, pinata, sky };
 }
 
 // ============================ map 1: Doodle District ============================
@@ -338,41 +377,9 @@ function buildDistrict(B, arena = false) {
 // a church with a bell tower, adobe houses, a market of piñatas, a taco cart, and mesas all around.
 // Pots, crates, barrels, cacti and piñatas all break.
 function buildMexico(B, arena = false) {
-  const { L, box, slab, stairs, rail, cyl, sphere, ring, spawn, sniper, pickup, planes, addGeo, collider, scene } = B;
+  const { L, box, slab, stairs, rail, cyl, sphere, ring, spawn, sniper, pickup, planes, addGeo, collider, scene, mat, mesh, breakable, pot, crate, barrel, cactus, pinata } = B;
   const OR = INK.ORANGE, GR = INK.GREEN, PK = INK.PINK, BK = INK.BLACK, BL = INK.BLUE;
   L.key = 'mexico'; L.playerStart.set(0, 0, 16); const P = 62; L.bounds = { minX: -P, maxX: P, minZ: -P, maxZ: P };
-  const mat = (ink, fill = false) => makeInkMaterial({ ink, fill, side: fill ? THREE.DoubleSide : THREE.FrontSide });
-  const mesh = (geo, ink, fill = false) => new THREE.Mesh(geo, mat(ink, fill));
-  // a prop that can be broken: its own meshes (so they can fly off) and a tagged collider
-  const breakable = (kind, x, y, z, w, h, d, build, o = {}) => {
-    const g = new THREE.Group(); build(g); g.position.set(x, y, z); scene.add(g); L.meshes.push(g);
-    const br = { id: L.breakables.length, kind, group: g, hp: o.hp ?? 1, pos: new THREE.Vector3(x, y + h / 2, z), alive: true, ink: o.ink ?? OR, box: null };
-    br.box = collider(x, y, z, w, h, d, { noNav: true }); br.box.data.breakable = br; L.breakables.push(br); return br;
-  };
-  const pot = (x, z, big = false) => breakable('pot', x, 0, z, big ? 1.2 : 0.9, big ? 1.3 : 0.9, big ? 1.2 : 0.9, (g) => {
-    const r = big ? 0.55 : 0.4, h = big ? 1.2 : 0.85;
-    g.add(mesh(new THREE.CylinderGeometry(r * 0.75, r, h, 9).translate(0, h / 2, 0), OR)); g.add(mesh(new THREE.TorusGeometry(r * 0.72, 0.05, 5, 12).rotateX(Math.PI / 2).translate(0, h, 0), BK));
-    g.add(mesh(new THREE.TorusGeometry(r * 0.98, 0.04, 4, 12).rotateX(Math.PI / 2).translate(0, h * 0.45, 0), PK));
-  }, { hp: 1, ink: OR });
-  const crate = (x, z) => breakable('crate', x, 0, z, 1.1, 1.1, 1.1, (g) => {
-    g.add(mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1).translate(0, 0.55, 0), BL)); for (const k of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(1.14, 0.12, 0.12).translate(0, 0.55 + k * 0.35, 0.56), BK));
-  }, { hp: 30, ink: BL });
-  const barrel = (x, z) => breakable('barrel', x, 0, z, 1.1, 1.2, 1.1, (g) => {
-    g.add(mesh(new THREE.CylinderGeometry(0.5, 0.45, 1.2, 10).translate(0, 0.6, 0), OR)); for (const y of [0.25, 0.95]) g.add(mesh(new THREE.TorusGeometry(0.5, 0.04, 4, 14).rotateX(Math.PI / 2).translate(0, y, 0), BK));
-  }, { hp: 30, ink: OR });
-  const cactus = (x, z, h = 2.6) => breakable('cactus', x, 0, z, 0.9, h, 0.9, (g) => {
-    g.add(mesh(new THREE.CylinderGeometry(0.28, 0.34, h, 8).translate(0, h / 2, 0), GR));
-    g.add(mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.9, 7).translate(0.6, h * 0.55, 0), GR)); g.add(mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.7, 7).rotateZ(Math.PI / 2).translate(0.35, h * 0.38, 0), GR));
-    g.add(mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.7, 7).translate(-0.55, h * 0.7, 0), GR)); g.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.6, 7).rotateZ(Math.PI / 2).translate(-0.3, h * 0.55, 0), GR));
-    g.add(mesh(new THREE.SphereGeometry(0.16, 6, 5).translate(0, h + 0.05, 0), PK));
-  }, { hp: 40, ink: GR });
-  // a piñata: a striped donkey hung on a string, bursting with candy
-  const pinata = (x, y, z) => breakable('pinata', x, y, z, 1.1, 0.9, 0.6, (g) => {
-    g.add(mesh(new THREE.BoxGeometry(0.9, 0.5, 0.45).translate(0, 0.55, 0), PK)); for (const k of [-0.3, 0, 0.3]) g.add(mesh(new THREE.BoxGeometry(0.1, 0.52, 0.47).translate(k, 0.55, 0), k ? GR : OR));
-    g.add(mesh(new THREE.BoxGeometry(0.34, 0.3, 0.3).translate(0.6, 0.72, 0), PK)); g.add(mesh(new THREE.BoxGeometry(0.1, 0.22, 0.08).translate(0.62, 0.95, 0.1), OR)); g.add(mesh(new THREE.BoxGeometry(0.1, 0.22, 0.08).translate(0.62, 0.95, -0.1), OR));
-    for (const [lx, lz] of [[-0.3, 0.15], [-0.3, -0.15], [0.3, 0.15], [0.3, -0.15]]) g.add(mesh(new THREE.BoxGeometry(0.12, 0.34, 0.12).translate(lx, 0.15, lz), PK));
-    g.add(mesh(new THREE.BoxGeometry(0.03, 2.2, 0.03).translate(0, 1.85, 0), BK));
-  }, { hp: 1, ink: PK });
 
   // ---------------- ground and the mesas around the edge ----------------
   box(0, -1, 0, 2 * P + 10, 1, 2 * P + 10);
@@ -477,7 +484,7 @@ function buildMexico(B, arena = false) {
 // A dense cluster of low, linkable buildings — every roof reachable by rail, ladder-step or
 // grappled pad. Tight sight lines for the smg/shotgun, but wide enough for a rocket to bite.
 function buildRooftop(B) {
-  const { L, box, slab, wallX, wallZ, stairs, rail, cyl, sphere, ring, spawn, sniper, pickup, planes, addGeo } = B;
+  const { L, box, slab, wallX, wallZ, stairs, rail, cyl, sphere, ring, spawn, sniper, pickup, planes, addGeo, collider, sky } = B;
   const P = 52, T = 5, E = P - 3.5, D = P - 3;
   L.bounds.minX = -P; L.bounds.maxX = P; L.bounds.minZ = -P; L.bounds.maxZ = P;
   box(0, -1, 0, 2 * P + T, 1, 2 * P + T);
@@ -506,6 +513,7 @@ function buildRooftop(B) {
   for (const [x, y, z] of [[-26, 8.5, -26], [0, 12.5, 30], [26, 12.5, -26], [-20, 9.5, 20], [20, 8.5, 14], [0, 4.5, 0]]) pickup(x, y, z);
   B.pot(-32, -28); B.crate(-28, -30); B.barrel(0, -28); B.crate(28, -30); B.barrel(-22, 22); B.pot(22, 18); B.crate(0, 18);
   planes(2, 26, 22, { rStep: 10, hStep: 5 });
+  sky({ sunX: 70, sunY: 95, sunZ: -150 });
   B.finish(); return L;
 }
 
@@ -514,7 +522,7 @@ function buildRooftop(B) {
 // half-built walls. Crate/barrel cover is everywhere, and the container grid forces close
 // quarters where the shotgun/smg shine.
 function buildDemolition(B) {
-  const { L, box, slab, wallX, wallZ, stairs, rail, cyl, sphere, ring, spawn, sniper, pickup, planes, addGeo } = B;
+  const { L, box, slab, wallX, wallZ, stairs, rail, cyl, sphere, ring, spawn, sniper, pickup, planes, addGeo, collider, sky } = B;
   const P = 50, T = 5, E = P - 3.5, D = P - 3;
   L.bounds.minX = -P; L.bounds.maxX = P; L.bounds.minZ = -P; L.bounds.maxZ = P;
   box(0, -1, 0, 2 * P + T, 1, 2 * P + T);
@@ -550,6 +558,7 @@ function buildDemolition(B) {
   for (const [x, y, z] of [[-16, 5.6, -12], [16, 5.6, -12], [0, 3.8, -30], [0, 3.8, 30], [-30, 3.8, 0], [30, 3.8, 0], [0, 11.6, 0]]) pickup(x, y, z);
   B.crate(-16, -22); B.barrel(-16, -14); B.crate(16, -22); B.barrel(16, -14); B.crate(-16, 18); B.barrel(-8, 22); B.crate(16, 18); B.barrel(8, 22); B.pot(0, 0); B.crate(0, -20); B.barrel(0, 20);
   planes(2, 24, 20, { rStep: 9, hStep: 5 });
+  sky({ sunX: 70, sunY: 95, sunZ: -150 });
   B.finish(); return L;
 }
 
@@ -558,7 +567,7 @@ function buildDemolition(B) {
 // suspension bridges. Long sight lines reward the sniper/energy, but the ridges and bridges
 // give the shotgun/rocket a place to work.
 function buildCanyon(B) {
-  const { L, box, slab, wallX, wallZ, stairs, rail, cyl, sphere, ring, spawn, sniper, pickup, planes, addGeo } = B;
+  const { L, box, slab, wallX, wallZ, stairs, rail, cyl, sphere, ring, spawn, sniper, pickup, planes, addGeo, collider, sky } = B;
   const P = 56, T = 5, E = P - 3.5, D = P - 3;
   L.bounds.minX = -P; L.bounds.maxX = P; L.bounds.minZ = -P; L.bounds.maxZ = P;
   box(0, -1, 0, 2 * P + T, 1, 2 * P + T);
@@ -594,6 +603,7 @@ function buildCanyon(B) {
   for (const [x, y, z] of [[-22, 4.4, -40], [22, 4.4, -40], [-22, 4.4, 42], [22, 4.4, 42], [-28, 6.2, -28], [28, 6.2, 28], [0, 4.4, -24], [0, 4.4, 24]]) pickup(x, y, z);
   B.pot(-22, -40); B.barrel(22, -40); B.crate(-22, 42); B.pot(22, 42); B.crate(-28, -28); B.barrel(28, 28); B.crate(0, -18); B.pot(0, 18);
   planes(3, 30, 22, { rStep: 10, hStep: 5 });
+  sky({ sunX: 70, sunY: 95, sunZ: -150 });
   B.finish(); return L;
 }
 
@@ -602,7 +612,7 @@ function buildCanyon(B) {
 // The reams make great cover, the drying racks give sniper perches, and the paper roll is
 // a big grapple target.
 function buildPaperMill(B) {
-  const { L, box, slab, wallX, wallZ, stairs, rail, cyl, sphere, ring, spawn, sniper, pickup, planes, addGeo } = B;
+  const { L, box, slab, wallX, wallZ, stairs, rail, cyl, sphere, ring, spawn, sniper, pickup, planes, addGeo, collider, sky } = B;
   const P = 50, T = 5, E = P - 3.5, D = P - 3;
   L.bounds.minX = -P; L.bounds.maxX = P; L.bounds.minZ = -P; L.bounds.maxZ = P;
   box(0, -1, 0, 2 * P + T, 1, 2 * P + T);
@@ -625,10 +635,10 @@ function buildPaperMill(B) {
   // a conveyor line down the middle: a low belt + support legs
   slab(-14, 0, 14, 0, 1.4, { ink: INK.ORANGE });
   for (let x = -14; x <= 14; x += 4) box(x, 0, 0, 0.4, 1.4, 2.4, { ink: INK.BLACK });
-  for (let x = -12; x <= 12; x += 4) box(x, 1.4, -1.2, 0.3, 0.3, 0.3, { noCollide: true, ink: INK.BLACK }); box(x, 1.4, 1.2, 0.3, 0.3, 0.3, { noCollide: true, ink: INK.BLACK });
+  for (let x = -12; x <= 12; x += 4) { box(x, 1.4, -1.2, 0.3, 0.3, 0.3, { noCollide: true, ink: INK.BLACK }); box(x, 1.4, 1.2, 0.3, 0.3, 0.3, { noCollide: true, ink: INK.BLACK }); }
   // a drying loft across the top
   slab(-16, 0, 16, 0, 6, { ink: INK.ORANGE });
-  for (let x = -16; x <= 16; x += 4) box(x, 3, -2, 0.2, 3, 0.2, { noCollide: true, ink: INK.BLACK }); box(x, 3, 2, 0.2, 3, 0.2, { noCollide: true, ink: INK.BLACK });
+  for (let x = -16; x <= 16; x += 4) { box(x, 3, -2, 0.2, 3, 0.2, { noCollide: true, ink: INK.BLACK }); box(x, 3, 2, 0.2, 3, 0.2, { noCollide: true, ink: INK.BLACK }); }
   rail(-16, -2, 16, -2, 6.4); rail(-16, 2, 16, 2, 6.4);
   // spawns, perches, pickups, breakables
   for (const [x, y, z] of [[-30, 0, 20], [30, 0, 20], [-30, 0, -20], [30, 0, -20], [0, 1.8, -10]]) spawn(x, y, z);
@@ -636,6 +646,7 @@ function buildPaperMill(B) {
   for (const [x, y, z] of [[-20, 3.4, 0], [20, 3.4, 0], [-20, 1.8, -16], [20, 1.8, 16], [0, 1.8, -10], [0, 6.4, -20]]) pickup(x, y, z);
   B.crate(-20, -18); B.barrel(-20, -14); B.crate(20, -18); B.barrel(20, -14); B.crate(-20, 18); B.barrel(-20, 14); B.crate(20, 18); B.barrel(20, 14); B.pot(-10, -28); B.pot(10, -28); B.pot(-10, 28); B.pot(10, 28);
   planes(2, 24, 20, { rStep: 9, hStep: 5 });
+  sky({ sunX: 70, sunY: 95, sunZ: -150 });
   B.finish(); return L;
 }
 

@@ -47,16 +47,16 @@ canvas#c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: bloc
 @keyframes di { to { opacity: 0; } }
 .screen { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; pointer-events: auto; cursor: pointer; background: rgba(246, 243, 230, .55); }
 .screen.show { display: flex; }
-.panel { text-align: center; max-width: 980px; padding: 26px 48px; background: rgba(250, 248, 238, .93); box-shadow: 6px 6px 0 rgba(26, 48, 192, .15); border: 3px solid var(--ink); border-radius: 12px 18px 10px 16px / 16px 10px 18px 12px; transform: rotate(-.6deg); }
-.panel h1 { font-size: 92px; margin: 0; letter-spacing: 3px; line-height: 1; }
-.panel h2 { font-size: 36px; margin: 4px 0 14px; font-weight: normal; }
-.panel .cols { display: flex; gap: 46px; justify-content: center; text-align: left; font-size: 22px; line-height: 1.35; }
-.panel .cols b { color: var(--red); } .colhead { font-size: 26px; border-bottom: 2px solid var(--ink); margin-bottom: 4px; }
-.panel .go { font-size: 34px; margin-top: 18px; animation: blink 1.2s infinite; } @keyframes blink { 50% { opacity: .35; } }
-.panel .stats { font-size: 30px; line-height: 1.4; } .panel .stats b { color: var(--red); }
-.panel .tip { font-size: 21px; opacity: .8; margin-top: 8px; }
-.weapon { font-size: 36px; } .hint { font-size: 20px; opacity: .8; }
-.combo { font-size: 26px; color: var(--red); min-height: 30px; }
+.panel { text-align: center; max-width: 980px; width: 92%; padding: clamp(14px, 3vw, 26px) clamp(16px, 4vw, 48px); background: rgba(250, 248, 238, .93); box-shadow: 6px 6px 0 rgba(26, 48, 192, .15); border: 3px solid var(--ink); border-radius: 12px 18px 10px 16px / 16px 10px 18px 12px; transform: rotate(-.6deg); }
+.panel h1 { font-size: clamp(34px, 6vw, 92px); margin: 0; letter-spacing: 3px; line-height: 1; }
+.panel h2 { font-size: clamp(16px, 3vw, 36px); margin: 4px 0 14px; font-weight: normal; }
+.panel .cols { display: flex; gap: clamp(16px, 3vw, 46px); justify-content: center; text-align: left; font-size: clamp(13px, 2vw, 22px); line-height: 1.35; flex-wrap: wrap; }
+.panel .cols b { color: var(--red); } .colhead { font-size: clamp(15px, 2.2vw, 26px); border-bottom: 2px solid var(--ink); margin-bottom: 4px; }
+.panel .go { font-size: clamp(18px, 3vw, 34px); margin-top: 18px; animation: blink 1.2s infinite; } @keyframes blink { 50% { opacity: .35; } }
+.panel .stats { font-size: clamp(15px, 2.4vw, 30px); line-height: 1.4; } .panel .stats b { color: var(--red); }
+.panel .tip { font-size: clamp(13px, 1.8vw, 21px); opacity: .8; margin-top: 8px; }
+.weapon { font-size: clamp(20px, 3vw, 36px); } .hint { font-size: clamp(13px, 1.8vw, 20px); opacity: .8; }
+.combo { font-size: clamp(16px, 2.4vw, 26px); color: var(--red); min-height: 30px; }
 .timer { font-size: 24px; color: var(--red); }
 @media (max-width: 900px) { .panel h1 { font-size: 56px; } .panel .cols { flex-direction: column; gap: 10px; font-size: 18px; } .msg-main { font-size: 56px; } }
 /* v2 additions */
@@ -156,40 +156,41 @@ canvas#c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: bloc
 #hud.pad .kbonly, #hud:not(.pad) .padonly { display: none; }
 
 /* ---- main menu, online panel, scoreboard overlay ---- */
-.mainbtns { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; margin: 14px 0 6px; }
-.mainbtns button { font: inherit; font-size: 30px; color: var(--paper); background: var(--ink); border: 3px solid var(--ink); border-radius: 9px 13px 8px 12px / 12px 8px 11px 9px; padding: 10px 34px; cursor: pointer; transform: rotate(-.8deg); line-height: 1.05; }
-.mainbtns button i { display: block; font-style: normal; font-size: 16px; opacity: .8; letter-spacing: 1px; }
+.mainbtns { display: flex; gap: clamp(10px, 2vw, 18px); justify-content: center; flex-wrap: wrap; margin: 14px 0 6px; }
+.mainbtns button { font: inherit; font-size: clamp(18px, 3vw, 30px); color: var(--paper); background: var(--ink); border: 3px solid var(--ink); border-radius: 9px 13px 8px 12px / 12px 8px 11px 9px; padding: clamp(8px, 1.6vw, 10px) clamp(20px, 4vw, 34px); cursor: pointer; transform: rotate(-.8deg); line-height: 1.05; min-width: clamp(200px, 70vw, 320px); }
+.mainbtns button i { display: block; font-style: normal; font-size: clamp(11px, 1.4vw, 16px); opacity: .8; letter-spacing: 1px; }
 .mainbtns button:nth-child(2) { transform: rotate(.7deg); background: var(--red); border-color: var(--red); }
+.mainbtns button:nth-child(3) { transform: rotate(-.4deg); background: var(--ink); }
 .mainbtns button:hover { filter: brightness(1.15); }
-.mainbtns:has(.start) { flex-direction: column; align-items: center; gap: 12px; }
-.mainbtns button.start { min-width: 420px; font-size: 54px; padding: 18px 48px; border-width: 4px; transform: rotate(-1deg); box-shadow: 6px 7px 0 rgba(0, 0, 0, .18); }
-.mainbtns button.start i { font-size: 18px; margin-top: 4px; }
+.mainbtns:has(.start) { flex-direction: column; align-items: center; gap: clamp(8px, 1.5vw, 12px); }
+.mainbtns button.start { min-width: clamp(280px, 80vw, 420px); font-size: clamp(28px, 5vw, 54px); padding: clamp(12px, 2vw, 18px) clamp(28px, 5vw, 48px); border-width: 4px; transform: rotate(-1deg); box-shadow: 6px 7px 0 rgba(0, 0, 0, .18); }
+.mainbtns button.start i { font-size: clamp(12px, 1.6vw, 18px); margin-top: 4px; }
 .mainbtns button.start:hover { transform: rotate(-1deg) scale(1.03); }
 .mainbtns button.start + button { transform: rotate(.7deg); }
 .online { display: flex; flex-direction: column; gap: 12px; align-items: center; margin-top: 6px; }
-.online .sub { font-size: 19px; opacity: .75; }
+.online .sub { font-size: clamp(13px, 1.6vw, 19px); opacity: .75; }
 .online .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; }
-.online .row.split { gap: 26px; }
-.online button { font: inherit; font-size: 22px; color: var(--paper); background: var(--ink); border: 2.5px solid var(--ink); border-radius: 7px 10px 6px 9px / 10px 6px 9px 7px; padding: 6px 18px; cursor: pointer; }
+.online .row.split { gap: clamp(14px, 3vw, 26px); }
+.online button { font: inherit; font-size: clamp(15px, 2vw, 22px); color: var(--paper); background: var(--ink); border: 2.5px solid var(--ink); border-radius: 7px 10px 6px 9px / 10px 6px 9px 7px; padding: clamp(5px, 1vw, 8px) clamp(14px, 2.5vw, 18px); cursor: pointer; }
 .online button.alt { color: var(--ink); background: transparent; }
-.online button.big { font-size: 26px; padding: 8px 26px; transform: rotate(-.6deg); }
+.online button.big { font-size: clamp(18px, 2.4vw, 26px); padding: clamp(6px, 1.2vw, 9px) clamp(18px, 3vw, 26px); transform: rotate(-.6deg); }
 .online button:disabled { opacity: .4; cursor: default; }
 .online button:hover:not(:disabled) { filter: brightness(1.15); }
-.online input[type=text] { font: inherit; font-size: 26px; width: 150px; text-align: center; letter-spacing: 5px; text-transform: uppercase; color: var(--ink); border: 2.5px solid var(--ink); border-radius: 6px 9px 6px 8px; background: transparent; padding: 3px 6px; }
-.online input.namebox { letter-spacing: 0; text-transform: none; font-size: 22px; width: 180px; }
-.online .radio { display: flex; gap: 14px; font-size: 19px; }
+.online input[type=text] { font: inherit; font-size: clamp(14px, 2vw, 26px); width: clamp(100px, 28vw, 150px); text-align: center; letter-spacing: clamp(2px, .5vw, 5px); text-transform: uppercase; color: var(--ink); border: 2.5px solid var(--ink); border-radius: 6px 9px 6px 8px; background: transparent; padding: 3px 6px; }
+.online input.namebox { letter-spacing: 0; text-transform: none; font-size: clamp(14px, 2vw, 22px); width: clamp(120px, 34vw, 180px); }
+.online .radio { display: flex; gap: clamp(8px, 1.5vw, 14px); font-size: clamp(14px, 1.8vw, 19px); flex-wrap: wrap; justify-content: center; }
 .online .radio label { display: flex; gap: 5px; align-items: center; cursor: pointer; }
-.online .status { min-height: 26px; font-size: 20px; color: var(--red); }
-.online .hint { font-size: 17px; opacity: .7; max-width: 520px; text-align: center; }
-.online .code { font-size: 52px; letter-spacing: 10px; }
-.online .plist { min-width: 340px; }
+.online .status { min-height: 26px; font-size: clamp(14px, 1.8vw, 20px); color: var(--red); }
+.online .hint { font-size: clamp(12px, 1.6vw, 17px); opacity: .7; max-width: 520px; text-align: center; }
+.online .code { font-size: clamp(28px, 5vw, 52px); letter-spacing: clamp(4px, 1vw, 10px); }
+.online .plist { min-width: clamp(200px, 60vw, 340px); width: 100%; }
 .online .plist .host span:first-child::after { content: ' · host'; opacity: .6; font-size: 16px; }
 .online .plist .me { background: rgba(26,48,192,.08); }
-.board { position: absolute; left: 50%; top: 18%; transform: translateX(-50%) rotate(-.5deg); background: rgba(250,247,238,.94); border: 3px solid var(--ink); border-radius: 12px 16px 10px 14px / 14px 10px 16px 12px; padding: 12px 22px; min-width: 380px; font-size: 24px; color: var(--ink); z-index: 5; }
-.board h3 { margin: 0 0 6px; font-size: 30px; text-align: center; letter-spacing: 2px; }
-.board div { display: flex; justify-content: space-between; gap: 24px; padding: 2px 8px; border-bottom: 1.5px solid rgba(26,48,192,.25); }
+.board { position: absolute; left: 50%; top: 18%; transform: translateX(-50%) rotate(-.5deg); background: rgba(250,247,238,.94); border: 3px solid var(--ink); border-radius: 12px 16px 10px 14px / 14px 10px 16px 12px; padding: 12px clamp(14px, 3vw, 22px); min-width: clamp(260px, 75vw, 380px); font-size: clamp(14px, 1.8vw, 24px); color: var(--ink); z-index: 5; }
+.board h3 { margin: 0 0 6px; font-size: clamp(16px, 2.4vw, 30px); text-align: center; letter-spacing: 2px; }
+.board div { display: flex; justify-content: space-between; gap: 12px; padding: 2px 8px; border-bottom: 1.5px solid rgba(26,48,192,.25); }
 .board div.me { background: rgba(26,48,192,.1); }
-.board .foot { font-size: 16px; opacity: .7; justify-content: center; border: 0; margin-top: 6px; }
+.board .foot { font-size: clamp(11px, 1.4vw, 16px); opacity: .7; justify-content: center; border: 0; margin-top: 6px; }
 .feed { color: var(--red); }
 
 /* live mini leaderboard in the corner during online play */
@@ -213,22 +214,22 @@ canvas#c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: bloc
 .lobbyrow button { font-size: 18px; padding: 3px 12px; }
 
 /* ---- campaign mode ---- */
-.missionlist { display: flex; flex-direction: column; gap: 8px; max-width: 720px; margin: 8px auto 0; }
-.missionrow { display: flex; align-items: center; gap: 14px; padding: 8px 14px; border: 2.5px solid var(--ink); border-radius: 9px 12px 8px 11px / 11px 8px 12px 9px; background: rgba(250,248,238,.6); text-align: left; }
+.missionlist { display: flex; flex-direction: column; gap: 8px; max-width: 720px; width: 100%; margin: 8px auto 0; }
+.missionrow { display: flex; align-items: center; gap: clamp(8px, 1.5vw, 14px); padding: clamp(6px, 1.2vw, 8px) clamp(10px, 2vw, 14px); border: 2.5px solid var(--ink); border-radius: 9px 12px 8px 11px / 11px 8px 12px 9px; background: rgba(250,248,238,.6); text-align: left; flex-wrap: wrap; }
 .missionrow.locked { opacity: .45; border-style: dashed; }
-.missionrow .mnum { font-size: 30px; color: var(--red); min-width: 38px; text-align: center; font-weight: bold; }
-.missionrow .minfo { flex: 1; }
-.missionrow .mname { font-size: 23px; }
-.missionrow .mname i { font-style: normal; font-size: 15px; opacity: .7; display: block; margin-top: 2px; }
-.missionrow .mmeta { font-size: 15px; opacity: .65; margin-top: 3px; }
-.missionrow .mstars { font-size: 24px; color: #e8a020; letter-spacing: 2px; white-space: nowrap; }
-.missionrow .mlock { font-size: 14px; opacity: .6; white-space: nowrap; }
-.missionrow .mstart { font: inherit; font-size: 20px; color: var(--paper); background: var(--ink); border: 2.5px solid var(--ink); border-radius: 6px 9px 5px 8px; padding: 5px 18px; cursor: pointer; transform: rotate(-.6deg); white-space: nowrap; }
+.missionrow .mnum { font-size: clamp(20px, 3vw, 30px); color: var(--red); min-width: 38px; text-align: center; font-weight: bold; }
+.missionrow .minfo { flex: 1; min-width: 180px; }
+.missionrow .mname { font-size: clamp(15px, 2vw, 23px); }
+.missionrow .mname i { font-style: normal; font-size: clamp(11px, 1.3vw, 15px); opacity: .7; display: block; margin-top: 2px; }
+.missionrow .mmeta { font-size: clamp(11px, 1.3vw, 15px); opacity: .65; margin-top: 3px; }
+.missionrow .mstars { font-size: clamp(16px, 2vw, 24px); color: #e8a020; letter-spacing: 2px; white-space: nowrap; }
+.missionrow .mlock { font-size: clamp(11px, 1.3vw, 14px); opacity: .6; white-space: nowrap; }
+.missionrow .mstart { font: inherit; font-size: clamp(15px, 2vw, 20px); color: var(--paper); background: var(--ink); border: 2.5px solid var(--ink); border-radius: 6px 9px 5px 8px; padding: clamp(4px, 1vw, 5px) clamp(12px, 2vw, 18px); cursor: pointer; transform: rotate(-.6deg); white-space: nowrap; }
 .missionrow .mstart:hover { filter: brightness(1.15); }
 .campresult { margin: 10px 0; }
-.campresult .mission-name { font-size: 22px; opacity: .8; margin-bottom: 6px; }
-.campresult .stars { font-size: 56px; color: #e8a020; letter-spacing: 6px; line-height: 1.1; margin: 6px 0; }
-.campresult .stats { font-size: 24px; line-height: 1.4; }
-.campresult .campstars-total { font-size: 20px; margin-top: 10px; opacity: .8; }
+.campresult .mission-name { font-size: clamp(15px, 2vw, 22px); opacity: .8; margin-bottom: 6px; }
+.campresult .stars { font-size: clamp(34px, 5vw, 56px); color: #e8a020; letter-spacing: 6px; line-height: 1.1; margin: 6px 0; }
+.campresult .stats { font-size: clamp(15px, 2vw, 24px); line-height: 1.4; }
+.campresult .campstars-total { font-size: clamp(13px, 1.8vw, 20px); margin-top: 10px; opacity: .8; }
 .campresult .campstars-total b { color: var(--red); }
 .campresult .stars .dim { opacity: .2; }
