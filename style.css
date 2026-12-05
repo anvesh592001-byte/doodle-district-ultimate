@@ -47,7 +47,7 @@ canvas#c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: bloc
 @keyframes di { to { opacity: 0; } }
 .screen { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; pointer-events: auto; cursor: pointer; background: rgba(246, 243, 230, .55); }
 .screen.show { display: flex; }
-.panel { text-align: center; max-width: 980px; width: 92%; padding: clamp(14px, 3vw, 26px) clamp(16px, 4vw, 48px); background: rgba(250, 248, 238, .93); box-shadow: 6px 6px 0 rgba(26, 48, 192, .15); border: 3px solid var(--ink); border-radius: 12px 18px 10px 16px / 16px 10px 18px 12px; transform: rotate(-.6deg); }
+.panel { text-align: center; max-width: 980px; width: 92%; max-height: 94vh; overflow-y: auto; padding: clamp(14px, 3vw, 26px) clamp(16px, 4vw, 48px); background: rgba(250, 248, 238, .93); box-shadow: 6px 6px 0 rgba(26, 48, 192, .15); border: 3px solid var(--ink); border-radius: 12px 18px 10px 16px / 16px 10px 18px 12px; transform: rotate(-.6deg); }
 .panel h1 { font-size: clamp(34px, 6vw, 92px); margin: 0; letter-spacing: 3px; line-height: 1; }
 .panel h2 { font-size: clamp(16px, 3vw, 36px); margin: 4px 0 14px; font-weight: normal; }
 .panel .cols { display: flex; gap: clamp(16px, 3vw, 46px); justify-content: center; text-align: left; font-size: clamp(13px, 2vw, 22px); line-height: 1.35; flex-wrap: wrap; }
@@ -233,3 +233,31 @@ canvas#c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: bloc
 .campresult .campstars-total { font-size: clamp(13px, 1.8vw, 20px); margin-top: 10px; opacity: .8; }
 .campresult .campstars-total b { color: var(--red); }
 .campresult .stars .dim { opacity: .2; }
+
+/* ---- touch controls (phones/tablets) ---- */
+#hud.touch .kbonly, #hud.touch .padonly { display: none; }
+#touchUI { position: fixed; inset: 0; z-index: 40; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+#touchUI[hidden] { display: none; }
+#touchUI #joyBase, #touchUI #lookPad, #touchUI .tbtn { pointer-events: auto; touch-action: none; }
+#joyBase { position: absolute; left: 4vw; bottom: 5vh; width: clamp(112px, 32vw, 158px); height: clamp(112px, 32vw, 158px); border: 3px solid rgba(26, 48, 192, .45); border-radius: 50%; background: rgba(250, 248, 238, .22); }
+#joyKnob { position: absolute; left: 28%; top: 28%; width: 44%; height: 44%; border-radius: 50%; background: rgba(26, 48, 192, .4); border: 2.5px solid rgba(26, 48, 192, .65); }
+#lookPad { position: absolute; right: 0; top: 0; width: 54%; height: 100%; background: transparent; }
+#touchUI .tbtn { position: absolute; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-radius: 50%; border: 3px solid rgba(26, 48, 192, .6); background: rgba(250, 248, 238, .5); color: rgba(26, 48, 192, .95); font-weight: bold; font-size: 12px; letter-spacing: .4px; text-shadow: 0 1px 0 rgba(250, 248, 238, .8); }
+#touchUI .tbtn.down { background: rgba(26, 48, 192, .38); color: #fff; transform: scale(.93); }
+#touchUI .t-fire  { right: 14px;   bottom: 118px; width: 92px; height: 92px; font-size: 17px; }
+#touchUI .t-aim   { right: 116px;  bottom: 42px;  width: 60px; height: 60px; }
+#touchUI .t-jump  { right: 18px;   bottom: 222px; width: 68px; height: 68px; font-size: 13px; }
+#touchUI .t-grapple { right: 114px; bottom: 142px; width: 64px; height: 64px; }
+#touchUI .t-nade  { right: 118px;  bottom: 234px; width: 54px; height: 54px; font-size: 11px; }
+#touchUI .t-reload { right: 190px;  bottom: 40px;  width: 56px; height: 56px; font-size: 11px; }
+#touchUI .t-melee { right: 188px;  bottom: 126px; width: 58px; height: 58px; font-size: 11px; }
+#touchUI .t-crouch { right: 256px;  bottom: 40px;  width: 54px; height: 54px; font-size: 10px; }
+#touchUI .t-swap  { right: 258px;  bottom: 118px; width: 54px; height: 54px; }
+#touchUI .t-dash  { right: 196px;  bottom: 210px; width: 54px; height: 54px; }
+#touchUI .t-pause { right: 12px;   top: 12px; width: 46px; height: 46px; font-size: 15px; }
+#touchUI .t-score { right: 66px;   top: 12px; width: 66px; height: 46px; border-radius: 12px; font-size: 11px; }
+@media (max-height: 430px) {
+  #touchUI .tbtn { transform: scale(.86); transform-origin: bottom right; }
+  #touchUI .tbtn.down { transform: scale(.8); }
+  #touchUI .t-pause, #touchUI .t-score { transform: scale(.9); transform-origin: top right; }
+}

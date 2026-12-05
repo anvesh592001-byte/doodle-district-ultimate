@@ -83,6 +83,11 @@ function createBuilder(scene, world) {
   const pickup = (x, y, z) => L.pickups.push(new THREE.Vector3(x, y, z));
   // ---------------- shared finish ----------------
   function finish() {
+    // a thick paper stack under the island: the floor sheet alone reads as a thin page
+    // floating in the void when seen from the edge (visual only — bodies must still
+    // fall past it to their death)
+    const hx = (L.bounds.maxX - L.bounds.minX) / 2 - 0.5, hz = (L.bounds.maxZ - L.bounds.minZ) / 2 - 0.5;
+    if (hx > 4 && hz > 4) { const base = new THREE.BoxGeometry(hx * 2, 5, hz * 2); base.translate(0, -3.5, 0); addGeo(base, INK.BLUE); }
     for (const ink in geos) {
       const merged = mergeGeometries(geos[ink], false);
       const mesh = new THREE.Mesh(merged, makeInkMaterial({ ink: Number(ink) }));
@@ -164,7 +169,9 @@ function createBuilder(scene, world) {
     addGeo(new THREE.SphereGeometry(14, 14, 10).translate(sunX, sunY, sunZ), INK.ORANGE);
     for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; const g = new THREE.BoxGeometry(7, 0.9, 0.9); g.rotateZ(a); g.translate(sunX + Math.cos(a) * 21, sunY + Math.sin(a) * 21, sunZ); addGeo(g, INK.ORANGE); }
     const far = o.far || [[-120, -160, 60, 30], [40, -190, 90, 36], [150, -120, 70, 26], [-170, 60, 50, 24], [160, 90, 80, 30], [-60, 190, 100, 34]];
-    for (const [x, z, w, h] of far) { addGeo(new THREE.BoxGeometry(w, h, 30).translate(x, h / 2, z), INK.BLUE); addGeo(new THREE.BoxGeometry(w * 0.6, h * 0.5, 22).translate(x, h + h * 0.25, z), INK.BLUE); }
+    // mesas plunge to y = -60 instead of standing on nothing: beyond the island edge
+    // they used to hover over the void
+    for (const [x, z, w, h] of far) { addGeo(new THREE.BoxGeometry(w, h + 60, 30).translate(x, (h - 60) / 2, z), INK.BLUE); addGeo(new THREE.BoxGeometry(w * 0.6, h * 0.5, 22).translate(x, h + h * 0.25, z), INK.BLUE); }
   };
   return { L, addGeo, collider, box, slab, wallX, wallZ, stairs, rail, cyl, sphere, ring, spawn, sniper, pickup, finish, planes, scene, world, mat, mesh, breakable, pot, crate, barrel, cactus, pinata, sky, lantern, sign, sandbag, deco };
 }
@@ -397,26 +404,31 @@ function buildRooftop(B) {
   const NG = { noNav: true, noGrapple: true };
   collider(0, 16, -P, 2 * P + T, 40, T, NG); collider(0, 16, P, 2 * P + T, 40, T, NG); collider(-P, 16, 0, T, 40, 2 * P + T, NG); collider(P, 16, 0, T, 40, 2 * P + T, NG);
   collider(0, 54, 0, 2 * P + 40, 8, 2 * P + 40, NG);
-  // four mid towers + a low base, all roofs staggered so jumps/grapples chain
-  const block = (x1, z1, x2, z2, h, w = 0.4) => { for (let f = 1; f <= Math.floor(h / 4); f++) slab(x1, z1, x2, z2, f * 4, w); };
+  // four mid towers + a low base, all roofs staggered so jumps/grapples chain.
+  // Solid to the ground: stacked floor plates alone read as slabs levitating in air.
+  const block = (x1, z1, x2, z2, h, w = 0.4) => {
+    box((x1 + x2) / 2, 0, (z1 + z2) / 2, x2 - x1, h - 0.4, z2 - z1, { noNav: true });
+    slab(x1, z1, x2, z2, h, w); // roof plate keeps the walkable top at exactly y = h
+  };
   block(-40, -40, -12, -20, 8); block(12, -42, 40, -18, 12); block(-38, 18, -8, 42, 16); block(8, 16, 40, 42, 8);
-  block(-12, -32, 6, -14, 4); block(-10, 4, 16, 26, 12);
+  block(-12, -32, 6, -14, 4); block(-10, 6, 16, 26, 12); // the last block starts at z=6 so the stair spine stays clear
   // stair towers up the spine so the roofs connect on foot
   for (let i = 0; i < 5; i++) { const x = -28 + i * 14, z = 4; slab(x - 1.5, z - 1.5, x + 1.5, z + 1.5, 4, 0.3); stairs(x - 1.5, 0, z, '+x', 8, 1.6); }
   // rooftop railings and grappled pads
   for (const [x1, z1, x2, z2, y] of [[-40, -40, -12, -20, 8.4], [12, -42, 40, -18, 12.4], [-38, 18, -8, 42, 16.4], [8, 16, 40, 42, 8.4], [-10, 4, 16, 26, 12.4]]) {
     rail(x1, z1, x2, z1, y); rail(x1, z2, x2, z2, y); rail(x1, z1, x1, z2, y); rail(x2, z1, x2, z2, y);
   }
-  for (const [x, y, z] of [[-26, 11, -30], [0, 15, 30], [26, 13, -28], [-20, 10, 18], [20, 9, 12], [-2, 13, 6]]) ring(x, y - 1.3, z, 'y');
+  for (const [x, y, z] of [[-26, 11, -30], [0, 15, 30], [26, 13, -28], [-20, 18, 18], [20, 9, 12], [-2, 13, 6]]) ring(x, y - 1.3, z, 'y');
   // a water tank and antennas for cover + a sniper perch
   cyl(-26, 8, -30, 1.4, 3.2, { ink: INK.ORANGE });
   cyl(20, 9, 12, 1.1, 2.4, { ink: INK.ORANGE });
   box(38, 12, -18, 0.14, 6, 0.14, { noCollide: true, ink: INK.BLACK });
   // spawns, perches, pickups, breakables
-  for (const [x, y, z] of [[-30, 8.5, -30], [30, 12.5, -30], [-30, 8.5, 30], [30, 8.5, 30], [0, 4.5, 0]]) spawn(x, y, z);
+  for (const [x, y, z] of [[-30, 8.5, -30], [30, 12.5, -30], [-30, 16.5, 30], [30, 8.5, 30], [0, 4.5, 0]]) spawn(x, y, z);
   for (const [x, y, z] of [[0, 16.6, -38], [-36, 8.6, -30], [36, 12.6, -30], [-30, 16.6, 40], [30, 8.6, 40], [0, 4.6, -30]]) sniper(x, y, z);
-  for (const [x, y, z] of [[-26, 8.5, -26], [0, 12.5, 30], [26, 12.5, -26], [-20, 9.5, 20], [20, 8.5, 14], [0, 4.5, 0]]) pickup(x, y, z);
-  B.pot(-32, -28); B.crate(-28, -30); B.barrel(0, -28); B.crate(28, -30); B.barrel(-22, 22); B.pot(22, 18); B.crate(0, 18);
+  for (const [x, y, z] of [[-26, 8.5, -26], [0, 12.5, 30], [26, 12.5, -26], [-20, 16.5, 20], [20, 8.5, 14], [0, 4.5, 0]]) pickup(x, y, z);
+  // ground cover sits on open street now — inside the solid blocks it would be buried
+  B.pot(-45, -24); B.crate(-44, -34); B.barrel(8, -28); B.crate(45, -30); B.barrel(-22, 10); B.pot(22, 8); B.crate(0, -4);
   planes(2, 26, 22, { rStep: 10, hStep: 5 });
   sky({ sunX: 70, sunY: 95, sunZ: -150 });
   deco({ P, lanterns: [[-P + 4, -P + 4], [P - 4, -P + 4], [-P + 4, P - 4], [P - 4, P - 4], [-20, 0], [20, 0]], signs: [[0, -P + 6, 0.3], [0, P - 6, -0.3]] });
@@ -446,7 +458,10 @@ function buildDemolition(B) {
   cont(-16, 4, 8, 2.5, 2.8); cont(-16, 4, 8, 2.5, 2.8); B.collider(-16, 2.8, 4, 8, 2.8, 2.5, { noNav: true }); addGeo(new THREE.BoxGeometry(8, 2.8, 2.5).translate(-16, 4.2, 4), INK.ORANGE);
   cont(16, 4, 8, 2.5, 2.8); addGeo(new THREE.BoxGeometry(8, 2.8, 2.5).translate(16, 4.2, 4), INK.ORANGE); B.collider(16, 2.8, 4, 8, 2.8, 2.5, { noNav: true });
   // scaffolding towers (frame + working platforms + a couple of grapple rings)
-  const scaffold = (x, z, h) => { const y = 0; for (let f = 0; f < h / 4; f++) { const yy = y + f * 4; box(x - 2.4, yy, z - 2.4, 0.2, 0.2, 4.8, { ink: INK.BLACK, noCollide: true }); box(x + 2.4, yy, z - 2.4, 0.2, 0.2, 4.8, { ink: INK.BLACK, noCollide: true }); box(x - 2.4, yy, z + 2.4, 0.2, 0.2, 4.8, { ink: INK.BLACK, noCollide: true }); box(x + 2.4, yy, z + 2.4, 0.2, 0.2, 4.8, { ink: INK.BLACK, noCollide: true }); slab(x - 2.4, z - 2.4, x + 2.4, z + 2.4, yy + 3.8, 0.2, { ink: INK.ORANGE }); } };
+  const scaffold = (x, z, h) => { const y = 0; for (let f = 0; f < h / 4; f++) { const yy = y + f * 4; box(x - 2.4, yy, z - 2.4, 0.2, 0.2, 4.8, { ink: INK.BLACK, noCollide: true }); box(x + 2.4, yy, z - 2.4, 0.2, 0.2, 4.8, { ink: INK.BLACK, noCollide: true }); box(x - 2.4, yy, z + 2.4, 0.2, 0.2, 4.8, { ink: INK.BLACK, noCollide: true }); box(x + 2.4, yy, z + 2.4, 0.2, 0.2, 4.8, { ink: INK.BLACK, noCollide: true });
+      // vertical corner posts: without them every platform hangs in the air
+      for (const [px, pz] of [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4]]) box(x + px, yy, z + pz, 0.18, 3.8, 0.18, { ink: INK.BLACK, noCollide: true });
+      slab(x - 2.4, z - 2.4, x + 2.4, z + 2.4, yy + 3.8, 0.2, { ink: INK.ORANGE }); } };
   scaffold(-30, 0, 16); scaffold(30, 0, 16); scaffold(0, -30, 12); scaffold(0, 30, 12);
   ring(-30, 11, 0, 'y'); ring(30, 11, 0, 'y'); ring(0, 8, -30, 'y'); ring(0, 8, 30, 'y');
   // a crane: mast + jib + a hook line
@@ -483,14 +498,15 @@ function buildCanyon(B) {
   collider(0, 18, -P, 2 * P + T, 40, T, NG); collider(0, 18, P, 2 * P + T, 40, T, NG); collider(-P, 18, 0, T, 40, 2 * P + T, NG); collider(P, 18, 0, T, 40, 2 * P + T, NG);
   collider(0, 54, 0, 2 * P + 40, 8, 2 * P + 40, NG);
   // the canyon floor drops: a riverbed trench down the middle
-  slab(-14, -120, 14, 120, 0.4, { ink: INK.GREEN });
+  slab(-14, -120, 14, 120, 0.4, 0.4, { ink: INK.GREEN });
   for (let z = -48; z <= 48; z += 4) box(0, 0, z, 28, 0.2, 2, { ink: INK.BLUE, noCollide: true });
   for (let z = -48; z <= 48; z += 8) { const r = 0.6; addGeo(new THREE.SphereGeometry(r, 8, 6).translate(-8 + Math.sin(z) * 4, 0.3, z), INK.BLUE); addGeo(new THREE.SphereGeometry(r, 8, 6).translate(8 + Math.cos(z) * 4, 0.3, z), INK.BLUE); }
-  // ridge platforms on both rims, stepped up to sniper perches
+  // ridge platforms on both rims, stepped up to sniper perches.
+  // Each terrace is solid down to the floor — stacked plates alone look like they float.
   for (const side of [-1, 1]) {
     const bx = side * 22;
-    for (let i = 0; i < 4; i++) { const h = 4 + i * 3.2; slab(bx - 10, -40 + i * 6, bx + 10, -40 + i * 6 + 6, h, 0.4); }
-    slab(bx - 8, 40, bx + 8, 48, 12, 0.4);
+    for (let i = 0; i < 4; i++) { const h = 4 + i * 3.2; const z0 = -40 + i * 6; slab(bx - 10, z0, bx + 10, z0 + 6, h, 0.4); box(bx, 0, z0 + 3, 20, h - 0.4, 6); }
+    slab(bx - 8, 40, bx + 8, 48, 12, 0.4); box(bx, 0, 44, 16, 11.6, 8);
     rail(bx - 10, -40, bx + 10, -40, 4.4); rail(bx - 10, 44, bx + 10, 44, 12.4);
   }
   // two suspension bridges across the riverbed
@@ -498,17 +514,17 @@ function buildCanyon(B) {
     box((x1 + x2) / 2, 4, z, Math.abs(x2 - x1), 0.2, 2.4, { ink: INK.BLUE });
     box(x1, 4, z, 0.12, 8, 0.12, { noCollide: true, ink: INK.BLACK }); box(x2, 4, z, 0.12, 8, 0.12, { noCollide: true, ink: INK.BLACK });
     for (let x = x1; x <= x2; x += 2) box(x, 4, z, 0.1, 0.1, 2.4, { noCollide: true, ink: INK.BLACK });
-    ring(x1 + 1, 3.3, z, 'y'); ring(x2 - 1, 3.3, z, 'y');
+    ring(x1 + 3, 3.3, z, 'y'); ring(x2 - 3, 3.3, z, 'y'); // inset from the rim so they don't end up inside it
   }
-  // a water tower + a few rocks for cover on the flats
-  cyl(-28, 0, -28, 1.5, 6, { ink: INK.ORANGE });
+  // a water tower + a few rocks for cover on the flats (clear of the terrace masses)
+  cyl(-28, 0, -10, 1.5, 6, { ink: INK.ORANGE });
   cyl(28, 0, 28, 1.5, 6, { ink: INK.ORANGE });
-  for (const [x, z, r] of [[-8, -12, 1.4], [8, -8, 1.2], [-12, 20, 1.3], [10, 18, 1.5], [-16, 8, 1.2], [14, -20, 1.3]]) { sphere(x, r * 0.5, z, r, { ink: INK.GREEN }); B.collider(x, 0, z, r * 1.5, r * 1.2, r * 1.5); }
+  for (const [x, z, r] of [[-8, -12, 1.4], [8, -8, 1.2], [-12, 20, 1.3], [10, 18, 1.5], [-16, 8, 1.2], [14, -12, 1.3]]) { sphere(x, r * 0.5, z, r, { ink: INK.GREEN }); B.collider(x, 0, z, r * 1.5, r * 1.2, r * 1.5); }
   // spawns, perches, pickups, breakables
-  for (const [x, y, z] of [[-22, 4.5, -44], [22, 4.5, -44], [-22, 4.5, 44], [22, 4.5, 44], [-12, 0, 0], [12, 0, 0]]) spawn(x, y, z);
-  for (const [x, y, z] of [[-22, 16.4, -42], [22, 16.4, -42], [-22, 12.4, 44], [22, 12.4, 44], [-28, 6.2, -28], [28, 6.2, 28]]) sniper(x, y, z);
-  for (const [x, y, z] of [[-22, 4.4, -40], [22, 4.4, -40], [-22, 4.4, 42], [22, 4.4, 42], [-28, 6.2, -28], [28, 6.2, 28], [0, 4.4, -24], [0, 4.4, 24]]) pickup(x, y, z);
-  B.pot(-22, -40); B.barrel(22, -40); B.crate(-22, 42); B.pot(22, 42); B.crate(-28, -28); B.barrel(28, 28); B.crate(0, -18); B.pot(0, 18);
+  for (const [x, y, z] of [[-22, 4.5, -44], [22, 4.5, -44], [-26, 12.5, 44], [26, 12.5, 44], [-12, 0, 0], [12, 0, 0]]) spawn(x, y, z);
+  for (const [x, y, z] of [[-22, 16.4, -42], [22, 16.4, -42], [-22, 12.4, 44], [22, 12.4, 44], [-28, 6.2, -10], [28, 6.2, 28]]) sniper(x, y, z);
+  for (const [x, y, z] of [[-22, 4.4, -40], [22, 4.4, -40], [-22, 12.5, 42], [22, 12.5, 42], [-28, 6.2, -10], [28, 6.2, 28], [0, 4.4, -24], [0, 4.4, 24]]) pickup(x, y, z);
+  B.pot(-22, -46); B.barrel(22, -46); B.crate(-36, 42); B.pot(36, 42); B.crate(-36, -28); B.barrel(28, 28); B.crate(0, -18); B.pot(0, 18);
   planes(3, 30, 22, { rStep: 10, hStep: 5 });
   sky({ sunX: 70, sunY: 95, sunZ: -150 });
   deco({ P, lanterns: [[-P + 4, -P + 4], [P - 4, -P + 4], [-P + 4, P - 4], [P - 4, P - 4], [-24, 0], [24, 0]], signs: [[0, -P + 6, 0.3], [0, P - 6, -0.3]] });
@@ -534,24 +550,27 @@ function buildPaperMill(B) {
   ring(0, 8.5, -24, 'y'); ring(0, 10.5, -24, 'y');
   // stacked reams (big cover blocks)
   const ream = (x, z, w = 4, d = 3, h = 1.6, rot = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (rot) g.rotateY(rot); g.translate(x, h / 2, z); addGeo(g, INK.BLUE); B.collider(x, 0, z, w, h, d, { noNav: true }); };
-  ream(-20, 0, 4, 3, 1.6); ream(-20, 0, 4, 3, 1.6, 0); addGeo(new THREE.BoxGeometry(4, 1.6, 3).translate(-20, 3.2, 0), INK.ORANGE); B.collider(-20, 1.6, 0, 4, 1.6, 3, { noNav: true });
-  ream(20, 0, 4, 3, 1.6); ream(20, 0, 4, 3, 1.6); addGeo(new THREE.BoxGeometry(4, 1.6, 3).translate(20, 3.2, 0), INK.ORANGE); B.collider(20, 1.6, 0, 4, 1.6, 3, { noNav: true });
+  ream(-20, 0, 4, 3, 1.6); ream(-20, 0, 4, 3, 1.6, 0); addGeo(new THREE.BoxGeometry(4, 1.6, 3).translate(-20, 2.4, 0), INK.ORANGE); B.collider(-20, 1.6, 0, 4, 1.6, 3, { noNav: true });
+  ream(20, 0, 4, 3, 1.6); ream(20, 0, 4, 3, 1.6); addGeo(new THREE.BoxGeometry(4, 1.6, 3).translate(20, 2.4, 0), INK.ORANGE); B.collider(20, 1.6, 0, 4, 1.6, 3, { noNav: true });
   ream(-20, -16, 6, 2.5, 1.6); ream(20, 16, 6, 2.5, 1.6);
   // drying racks: tall frame towers with sniper perches
-  const rack = (x, z, h) => { for (let i = 0; i < 4; i++) { box(x - 2, i * 3, z, 0.14, 0.14, 4, { ink: INK.BLACK, noCollide: true }); box(x + 2, i * 3, z, 0.14, 0.14, 4, { ink: INK.BLACK, noCollide: true }); slab(x - 2, z - 2, x + 2, z + 2, i * 3 + 2.8, 0.15, { ink: INK.BLUE }); } ring(x, h - 1.3, z, 'y'); };
+  const rack = (x, z, h) => { for (let i = 0; i < 4; i++) { box(x - 2, i * 3, z, 0.14, 0.14, 4, { ink: INK.BLACK, noCollide: true }); box(x + 2, i * 3, z, 0.14, 0.14, 4, { ink: INK.BLACK, noCollide: true });
+      // vertical corner posts carrying each shelf — the racks read as frames, not floating planks
+      for (const [px, pz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) box(x + px, i * 3, z + pz, 0.14, 2.8, 0.14, { ink: INK.BLACK, noCollide: true });
+      slab(x - 2, z - 2, x + 2, z + 2, i * 3 + 2.8, 0.15, { ink: INK.BLUE }); } ring(x, h - 1.3, z, 'y'); };
   rack(-10, -30, 12); rack(10, -30, 12); rack(-10, 30, 12); rack(10, 30, 12);
   // a conveyor line down the middle: a low belt + support legs
-  slab(-14, 0, 14, 0, 1.4, { ink: INK.ORANGE });
+  slab(-14, -1.2, 14, 1.2, 1.4, 0.25, { ink: INK.ORANGE });
   for (let x = -14; x <= 14; x += 4) box(x, 0, 0, 0.4, 1.4, 2.4, { ink: INK.BLACK });
   for (let x = -12; x <= 12; x += 4) { box(x, 1.4, -1.2, 0.3, 0.3, 0.3, { noCollide: true, ink: INK.BLACK }); box(x, 1.4, 1.2, 0.3, 0.3, 0.3, { noCollide: true, ink: INK.BLACK }); }
-  // a drying loft across the top
-  slab(-16, 0, 16, 0, 6, { ink: INK.ORANGE });
-  for (let x = -16; x <= 16; x += 4) { box(x, 3, -2, 0.2, 3, 0.2, { noCollide: true, ink: INK.BLACK }); box(x, 3, 2, 0.2, 3, 0.2, { noCollide: true, ink: INK.BLACK }); }
+  // a drying loft across the top — posts run all the way to the floor
+  slab(-16, -2, 16, 2, 6, 0.2, { ink: INK.ORANGE });
+  for (let x = -16; x <= 16; x += 4) { box(x, 0, -2, 0.2, 6, 0.2, { noCollide: true, ink: INK.BLACK }); box(x, 0, 2, 0.2, 6, 0.2, { noCollide: true, ink: INK.BLACK }); }
   rail(-16, -2, 16, -2, 6.4); rail(-16, 2, 16, 2, 6.4);
   // spawns, perches, pickups, breakables
   for (const [x, y, z] of [[-30, 0, 20], [30, 0, 20], [-30, 0, -20], [30, 0, -20], [0, 1.8, -10]]) spawn(x, y, z);
   for (const [x, y, z] of [[-10, 10.8, -30], [10, 10.8, -30], [-10, 10.8, 30], [10, 10.8, 30], [0, 6.4, 0], [0, 10.8, -24]]) sniper(x, y, z);
-  for (const [x, y, z] of [[-20, 3.4, 0], [20, 3.4, 0], [-20, 1.8, -16], [20, 1.8, 16], [0, 1.8, -10], [0, 6.4, -20]]) pickup(x, y, z);
+  for (const [x, y, z] of [[-20, 3.4, 0], [20, 3.4, 0], [-20, 1.8, -16], [20, 1.8, 16], [0, 1.8, -10], [0, 10.5, -21]]) pickup(x, y, z);
   B.crate(-20, -18); B.barrel(-20, -14); B.crate(20, -18); B.barrel(20, -14); B.crate(-20, 18); B.barrel(-20, 14); B.crate(20, 18); B.barrel(20, 14); B.pot(-10, -28); B.pot(10, -28); B.pot(-10, 28); B.pot(10, 28);
   planes(2, 24, 20, { rStep: 9, hStep: 5 });
   sky({ sunX: 70, sunY: 95, sunZ: -150 });

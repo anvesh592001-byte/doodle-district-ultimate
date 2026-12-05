@@ -53,7 +53,7 @@ export class Effects {
   _alloc(pool) { const i = pool.next; pool.next = (pool.next + 1) % pool.max; pool.used = Math.min(pool.used + 1, pool.max); pool.mesh.count = pool.used; return i; }
   clear() {
     this.particles.length = 0; this.growing.length = 0;
-    for (const d of this.debrisList) this.scene.remove(d.mesh); this.debrisList.length = 0;
+    for (const d of this.debrisList) { this.scene.remove(d.mesh); this._disposeDebrisMesh(d.mesh); } this.debrisList.length = 0;
     for (const p of [this.drops, this.strokes, this.holes, ...this.splats]) { p.next = 0; p.used = 0; p.mesh.count = 0; }
   }
 
@@ -219,15 +219,23 @@ export class Effects {
   }
 
   _spawn(kind, pos, vel, o = {}) {
+    // hard cap: a blood storm (or a frame spike that delays update) must not grow this
+    // list without bound — every particle is iterated and ray-tested each frame
+    if (this.particles.length >= 4000) this.particles.shift();
     const p = { kind, pos: pos.clone(), vel: vel ? vel.clone() : null, life: o.life ?? 1, maxLife: o.life ?? 1, size: o.size ?? 0.05, ink: o.ink ?? INK.RED, fill: o.fill ?? true, gravity: o.gravity ?? 20, drag: o.drag ?? 0, collide: o.collide ?? null, stretch: o.stretch ?? 0.03, len: o.len ?? 0, axis: o.axis ?? null, decalSize: o.decalSize ?? 3, shrink: o.shrink ?? true, rate: o.rate ?? 0, acc: 0, grow: o.grow ?? 0 };
     this.particles.push(p); return p;
   }
   // ---------- rigid debris (gibs, dropped weapons) ----------
+  // geometries are unique per mesh, so they are freed when a gib dies; materials belong
+  // to the enemy/player that built the part and are disposed with it
+  _disposeDebrisMesh(mesh) {
+    mesh.traverse((o) => { if ((o.isMesh || o.isLine || o.isPoints) && o.geometry) o.geometry.dispose(); });
+  }
   debris(mesh, pos, vel, angVel, o = {}) {
     mesh.position.copy(pos); this.scene.add(mesh);
     const d = { mesh, vel: vel.clone(), ang: angVel.clone(), life: o.life ?? 10, radius: o.radius ?? 0.18, blood: o.blood ?? false, rest: false, bloodT: 0, bounces: 0, baseScale: mesh.scale.x };
     this.debrisList.push(d); if (d.blood) this.gibsAlive++;
-    if (this.debrisList.length > 70) { const old = this.debrisList.shift(); this.scene.remove(old.mesh); if (old.blood) this.gibsAlive--; }
+    if (this.debrisList.length > 70) { const old = this.debrisList.shift(); this.scene.remove(old.mesh); this._disposeDebrisMesh(old.mesh); if (old.blood) this.gibsAlive--; }
     return d;
   }
 
@@ -291,7 +299,7 @@ export class Effects {
       }
       d.life -= dt;
       if (d.life < 0.6) m.scale.setScalar(Math.max(0.001, d.life / 0.6) * d.baseScale);
-      if (d.life <= 0) { this.scene.remove(m); if (d.blood) this.gibsAlive--; ds.splice(i, 1); }
+      if (d.life <= 0) { this.scene.remove(m); this._disposeDebrisMesh(m); if (d.blood) this.gibsAlive--; ds.splice(i, 1); }
     }
     this._flush();
   }

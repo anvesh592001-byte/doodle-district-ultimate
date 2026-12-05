@@ -24,6 +24,7 @@ export class Input {
     this.pointerLocked = false; this.anyInput = false; this.lastPadButtons = [];
     this.onLockChange = null; this.onAnyInput = null; this.lastActive = performance.now();
     this.invertY = false; this.onDeviceChange = null;
+    this.touch = null; // TouchControls instance, set by main.js on touch devices
 
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
@@ -91,6 +92,21 @@ export class Input {
     // look from mouse
     let lx = -this.mx * this.mouseSens, ly = -this.my * this.mouseSens; this.mx = 0; this.my = 0;
 
+    // touch screen: held buttons, stick and look-drag merge into the same state the
+    // keyboard writes, so pressed()/down() behave identically
+    const tc = this.touch;
+    if (tc && tc.active) {
+      if (tc.held.size) for (const k of tc.held) s[k] = true;
+      const jx = tc.move.x, jy = tc.move.y;
+      if (Math.abs(jx) > 0.12 || Math.abs(jy) > 0.12) { mx = jx; my = -jy; }
+      if (Math.hypot(jx, jy) > 0.85) s.sprint = true; // full stick deflection sprints
+      if (tc.look.x || tc.look.y) {
+        lx += -tc.look.x * this.mouseSens * 1.35; ly += -tc.look.y * this.mouseSens * 1.35;
+        tc.look.x = 0; tc.look.y = 0;
+      }
+      if (tc.busy || tc.held.size) { this.anyInput = true; this.lastActive = performance.now(); }
+    }
+
     const pad = this._getPad(); const padS = {};
     if (pad) {
       const dz = (v) => (Math.abs(v) < 0.14 ? 0 : (v - Math.sign(v) * 0.14) / 0.86);
@@ -123,6 +139,7 @@ export class Input {
 
   down(a) { return !!this.state[a]; }
   get idleSeconds() { return (performance.now() - this.lastActive) / 1000; }
+  get usingTouch() { return !!(this.touch && this.touch.active); }
   pressed(a) { return (!!this.state[a] && !this.prev[a]) || (!!this.padState[a] && !this.padPrev[a]); }
   released(a) { return !this.state[a] && !!this.prev[a]; }
   consume(a) { this.state[a] = false; }
