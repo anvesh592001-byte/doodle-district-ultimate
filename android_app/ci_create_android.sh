@@ -77,6 +77,17 @@ if ! grep -q "loadFlutterAsset" lib/main.dart; then
   exit 1
 fi
 
+# --- 1b. skip Android "vital" lint: the bundled AGP lint crashes on JDK 17
+# (NoSuchMethodError List.removeLast) and is flaky in CI otherwise.
+GP=android/gradle.properties
+if [ -f "$GP" ] && ! grep -q "android.lint.checkReleaseBuilds" "$GP"; then
+  {
+    echo "android.lint.checkReleaseBuilds=false"
+    echo "android.lint.abortOnError=false"
+  } >> "$GP"
+  note "disabled release lint vital checks in $GP"
+fi
+
 # --- 2. resolve packages ---------------------------------------------------
 if ! run_step "flutter pub get" flutter pub get; then
   dump_summary "FAILED: flutter pub get" 60
