@@ -32,6 +32,15 @@ dump_summary() {
   } >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
 }
 
+# emit the log tail as ONE multi-line ::error:: annotation (%0A-encoded),
+# because annotations are the only channel readable from the dev sandbox.
+emit_log() {
+  # emit_log <title> <logfile-tail-lines>
+  local title="$1" n="${2:-40}" msg
+  msg=$(tail -n "$n" "$LOG" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk 'BEGIN{ORS=""} NR>1{printf "%%0A"} {printf "%s", $0}')
+  echo "::error::${title}::${msg}"
+}
+
 echo "::notice::ci_create_android.sh starting in $(pwd)"
 
 # --- 1. generate the android/ project -------------------------------------
@@ -59,7 +68,7 @@ if [ ! -f android/app/src/main/AndroidManifest.xml ]; then
     echo '```'
   } >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
   echo "::error::flutter create did not produce android/app/src/main/AndroidManifest.xml"
-  tail -4 "$LOG" | sed 's/^/::error:: /'
+  emit_log "flutter create crash log (tail)" 60
   exit 1
 fi
 
@@ -72,6 +81,7 @@ fi
 if ! run_step "flutter pub get" flutter pub get; then
   dump_summary "FAILED: flutter pub get" 60
   echo "::error::flutter pub get failed"
+  emit_log "flutter pub get log (tail)" 40
   exit 1
 fi
 
@@ -79,7 +89,7 @@ fi
 if ! run_step "flutter build apk --release" flutter build apk --release; then
   dump_summary "FAILED: flutter build apk" 100
   echo "::error::flutter build apk failed"
-  grep -iE "error|exception|failed" "$LOG" | tail -6 | sed 's/^/::error:: /'
+  emit_log "flutter build log (tail)" 60
   exit 1
 fi
 
