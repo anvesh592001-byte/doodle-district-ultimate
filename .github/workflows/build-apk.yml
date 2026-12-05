@@ -49,16 +49,34 @@ jobs:
 
       - name: Generate Android project
         working-directory: android_app
+        shell: bash
         run: |
-          if ! flutter create --platforms=android --project-name doodle_district --org com.doodledistrict . 2>&1 | tee /tmp/create.log; then
-            { echo "### flutter create failed"; echo '```'; tail -40 /tmp/create.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::flutter create failed: $(tail -6 /tmp/create.log | tr '\n' ' ')"
+          summary() { { echo "### $1"; echo '```'; printf '%s\n' "$2" | tail -60; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; }
+          if ! out=$(flutter create --platforms=android --project-name doodle_district --org com.doodledistrict . 2>&1); then
+            echo "::warning::flutter create '.' failed — retrying in a temp directory"
+            if ! out2=$(flutter create --platforms=android --project-name doodle_district --org com.doodledistrict /tmp/genapk 2>&1); then
+              summary "flutter create '.' failed" "$out"
+              summary "flutter create temp-dir failed" "$out2"
+              echo "::error::flutter create failed: $(printf '%s\n' "$out" "$out2" | grep -iE 'error|exception|failed' | tail -4 | tr '\n' ' ')"
+              exit 1
+            fi
+            cp -R /tmp/genapk/android ./android
+            out="$out
+--- retry via temp dir ---
+$out2"
+          fi
+          if [ ! -f android/app/src/main/AndroidManifest.xml ]; then
+            summary "flutter create produced no manifest" "$out
+--- workspace ---
+$(find . -maxdepth 4 -not -path './assets*' | sort | head -60)"
+            echo "::error::flutter create produced no android/app/src/main/AndroidManifest.xml"
             exit 1
           fi
           if ! grep -q "loadFlutterAsset" lib/main.dart; then
             echo "::error::flutter create overwrote lib/main.dart — wrapper source lost"
             exit 1
           fi
+          summary "flutter create output" "$out"
 
       - name: Apply app name and icon
         working-directory: android_app
@@ -78,21 +96,25 @@ jobs:
 
       - name: Resolve packages
         working-directory: android_app
+        shell: bash
         run: |
-          if ! flutter pub get 2>&1 | tee /tmp/pubget.log; then
-            { echo "### flutter pub get failed"; echo '```'; tail -40 /tmp/pubget.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::flutter pub get failed: $(tail -6 /tmp/pubget.log | tr '\n' ' ')"
+          if ! out=$(flutter pub get 2>&1); then
+            { echo "### flutter pub get failed"; echo '```'; printf '%s\n' "$out" | tail -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::flutter pub get failed: $(printf '%s\n' "$out" | tail -4 | tr '\n' ' ')"
             exit 1
           fi
+          printf '%s\n' "$out"
 
       - name: Build release APK
         working-directory: android_app
+        shell: bash
         run: |
-          if ! flutter build apk --release 2>&1 | tee /tmp/build.log; then
-            { echo "### flutter build apk failed"; echo '```'; tail -80 /tmp/build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::flutter build apk failed: $(tail -6 /tmp/build.log | tr '\n' ' ')"
+          if ! out=$(flutter build apk --release 2>&1); then
+            { echo "### flutter build apk failed"; echo '```'; printf '%s\n' "$out" | tail -80; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::flutter build apk failed: $(printf '%s\n' "$out" | grep -iE 'error|exception|failed' | tail -4 | tr '\n' ' ')"
             exit 1
           fi
+          printf '%s\n' "$out" | tail -20
           ls -la build/app/outputs/flutter-apk/
 
       - name: Upload APK artifact
