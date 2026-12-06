@@ -41,7 +41,8 @@ export class HUD {
   setGrenades(n) { if (n === this._nades) return; this._nades = n; let h = ''; for (let i = 0; i < n; i++) h += '<i></i>'; this.el.nades.innerHTML = h; }
   // control labels follow whatever you touched last
   setDevice(pad) { if (pad === this._pad) return; this._pad = pad; this.root.classList.toggle('pad', pad); if (this.onDevice) this.onDevice(pad); }
-  key(action) { return (this._pad ? PAD_KEYS : KB_KEYS)[action] || action; }
+  setTouch(on) { if (on === this._touch) return; this._touch = on; this.root.classList.toggle('touch', on); }
+  key(action) { return (this._touch ? TOUCH_KEYS : this._pad ? PAD_KEYS : KB_KEYS)[action] || action; }
   setScope(on) { if (on === this._scope) return; this._scope = on; this.el.scope.classList.toggle('on', on); }
   setFocusMark(x, y) {
     const m = this.el.focusmark;
@@ -76,7 +77,10 @@ export class HUD {
   tip(text, dur = 5) { this.el.tip.innerHTML = text; this.el.tip.classList.add('show'); this._tipT = dur; }
   message(main, sub = '', dur = 2.2) { const m = this.el.msg; m.textContent = main; m.classList.remove('show'); void m.offsetWidth; m.classList.add('show'); this.el.msgsub.textContent = sub; this._msgT = dur; }
   kill(text, pts) {
-    const d = document.createElement('div'); d.innerHTML = pts > 0 ? `${text} <span class="pts">+${pts}</span>` : text; this.el.killfeed.appendChild(d);
+    // names arrive from the network: textContent, never innerHTML
+    const d = document.createElement('div'); d.textContent = String(text);
+    if (pts > 0) { d.append(' '); const s = document.createElement('span'); s.className = 'pts'; s.textContent = '+' + pts; d.append(s); }
+    this.el.killfeed.appendChild(d);
     setTimeout(() => d.remove(), 1700); while (this.el.killfeed.children.length > 6) this.el.killfeed.firstChild.remove();
   }
   damageFrom(angle) { const i = document.createElement('i'); i.style.transform = `rotate(${(angle * 180 / Math.PI).toFixed(1)}deg)`; this.el.dmg.appendChild(i); setTimeout(() => i.remove(), 1000); }
@@ -91,9 +95,10 @@ export class HUD {
 
 export const KB_KEYS = { fire: 'LMB', aim: 'RMB', block: 'RMB', jump: 'Space', sprint: 'Shift', slide: 'C', dash: 'C', grapple: 'Q', melee: 'F', reload: 'R', grenade: 'G', focus: 'Press both sticks (or X)', next: 'Mouse wheel', pause: 'Esc', confirm: 'Space', score: 'Tab' };
 export const PAD_KEYS = { fire: 'R2', aim: 'L2', block: 'L2', jump: '✕', sprint: 'L3', slide: '○', dash: '○', grapple: 'L1', melee: 'R1', reload: '□', grenade: 'R3', focus: 'L2 + R2', next: '△', pause: 'Options', confirm: '✕', score: 'Create' };
+export const TOUCH_KEYS = { fire: 'Fire', aim: 'Aim', block: 'Aim', jump: 'Jump', sprint: 'Full stick', slide: 'Crouch', dash: 'Dash', grapple: 'Hook', melee: 'Slash', reload: 'Reload', grenade: 'Nade', focus: 'Dash Slash', next: 'Swap', pause: 'Pause', confirm: 'Tap', score: 'Score' };
 export const CONTROLS_HTML = `
 <div class="cols">
-  <div><div class="colhead">Mouse + Keyboard</div>
+  <div class="kbonly"><div class="colhead">Mouse + Keyboard</div>
     <div><b>WASD</b> Movement &nbsp; <b>Mouse</b> Look &nbsp; <b>Shift</b> Sprint</div>
     <div><b>LMB</b> Fire / Slash &nbsp; <b>RMB</b> Aim / Block</div>
     <div><b>Space</b> Jump (press again on a wall to wall-jump)</div>
@@ -106,7 +111,7 @@ export const CONTROLS_HTML = `
     <div><b>Press both sticks</b> dash slash when energy is full</div>
     <div><b>1-4 / Wheel</b> Rifle · Shotgun · Sniper · Katana</div>
   </div>
-  <div><div class="colhead">PS5 Controller</div>
+  <div class="padonly"><div class="colhead">PS5 Controller</div>
     <div><b>Left stick</b> Movement &nbsp; <b>Right stick</b> Look &nbsp; <b>L3</b> Sprint</div>
     <div><b>R2</b> Fire / Slash &nbsp; <b>L2</b> Aim / Block</div>
     <div><b>✕</b> Jump &nbsp; <b>○</b> Slide · Air dash</div>
@@ -116,5 +121,15 @@ export const CONTROLS_HTML = `
     <div><b>□</b> Reload &nbsp; <b>△</b> Next Weapon</div>
     <div><b>R3 / D-pad Up</b> Grenade · hold to throw farther</div>
     <div><b>Create</b> Scoreboard (online) &nbsp; <b>Options</b> Pause</div>
+  </div>
+  <div class="touchonly"><div class="colhead">Touch</div>
+    <div><b>Left stick</b> Move (push fully to sprint) &nbsp; <b>Drag right side</b> Look</div>
+    <div><b>Fire</b> Shoot / Slash &nbsp; <b>Aim</b> Aim / Block</div>
+    <div><b>Jump</b> Jump · tap again in the air = double jump · wall-jump off walls</div>
+    <div><b>Hook</b> Grapple: tap to swing, hold to reel, Jump to launch</div>
+    <div><b>Slash</b> Katana quick slash &nbsp; <b>Swap</b> Next weapon</div>
+    <div><b>Reload</b> Reload &nbsp; <b>Nade</b> Grenade · hold to throw farther</div>
+    <div><b>Crouch</b> Ground slide · <b>Dash</b> Air dash</div>
+    <div><b>Score</b> Scoreboard (online) &nbsp; <b>II</b> Pause</div>
   </div>
 </div>`;

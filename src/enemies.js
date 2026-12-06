@@ -76,7 +76,12 @@ export function buildWeaponProp(gun, mat, solid, T) {
   else if (T.weapon === 'gl') { bx(0.09, 0.11, 0.4, 0, 0.02, 0.16, mat, gun); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.46, 8), solid); b.rotation.x = Math.PI / 2; b.position.set(0, 0.03, 0.48); gun.add(b); bx(0.07, 0.08, 0.1, 0, -0.03, 0.2, mat, gun); }
   else if (T.weapon === 'energy') { bx(0.065, 0.09, 0.36, 0, 0.02, 0.14, mat, gun); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.2, 8), new THREE.MeshBasicMaterial({ color: 0x12d66a })); b.rotation.x = Math.PI / 2; b.position.set(0, 0.03, 0.44); gun.add(b); bx(0.045, 0.09, 0.05, 0, -0.06, 0.06, mat, gun); }
   else if (T.weapon === 'crossbow') { bx(0.045, 0.06, 0.44, 0, 0.02, 0.14, mat, gun); for (const sx of [-1, 1]) { const l = bx(0.02, 0.026, 0.4, sx * 0.18, 0.02, 0.36, mat, gun); l.rotation.z = sx * 0.5; } bx(0.025, 0.025, 0.3, 0, 0.02, 0.36, solid, gun); }
-  else if (T.weapon === 'revolver') { bx(0.045, 0.085, 0.22, 0, 0.02, 0.1, mat, gun); cyl(0.02, 0.24, 0, 0.03, 0.18, dark, gun); bx(0.03, 0.03, 0.1, 0, 0.02, 0.24, mat, gun); bx(0.04, 0.12, 0.05, 0, -0.06, 0.05, solid, gun); }
+  else if (T.weapon === 'revolver') {
+    bx(0.045, 0.085, 0.22, 0, 0.02, 0.1, mat, gun);
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.24, 7), solid); b.rotation.x = Math.PI / 2; b.position.set(0, 0.03, 0.18); gun.add(b);
+    bx(0.03, 0.03, 0.1, 0, 0.02, 0.24, mat, gun);
+    bx(0.04, 0.12, 0.05, 0, -0.06, 0.05, solid, gun);
+  }
   else if (T.weapon === 'boss') { const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.4, 7), makeInkMaterial({ ink: INK.ORANGE, shadeScale: 0, shadeBias: 1 })); pen.position.y = 0.7; gun.add(pen); const tip = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.38, 6), solid); tip.position.y = 2.08; gun.add(tip); const er = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.26, 8), makeInkMaterial({ ink: INK.PINK, shadeScale: 0, shadeBias: 1 })); er.position.y = -0.62; gun.add(er); }
   else { bx(0.085, 0.12, 0.5, 0, 0.02, 0.16, mat, gun); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.34, 6), solid); b.rotation.x = Math.PI / 2; b.position.set(0, 0.05, 0.52); gun.add(b); bx(0.05, 0.16, 0.09, 0, -0.09, 0.08, mat, gun); }
 }
@@ -124,6 +129,7 @@ export function buildHumanoid(mat, solid, T) {
 function buildBomber(mat, solid, T, boss = false) {
   const root = new THREE.Group(); const parts = {}, J = {};
   const hips = new THREE.Group(); hips.position.y = 0.5; root.add(hips);
+  parts.hips = new THREE.Object3D(); hips.add(parts.hips);
   const torso = new THREE.Group(); hips.add(torso);
   blob(0.44, 0.44, 0.44, 0, 0.32, 0, mat, torso);
   parts.torso = new THREE.Object3D(); parts.torso.position.y = 0.32; torso.add(parts.torso); parts.head = parts.torso;
@@ -276,7 +282,21 @@ export class EnemyManager {
     e.target = best; return best;
   }
   nearestTarget(pos) { let best = null, bd = Infinity; for (const t of this.targets()) { if (!t.alive) continue; const d = t.body.pos.distanceToSquared(pos); if (d < bd) { bd = d; best = t; } } return best; }
-  clear() { for (const e of this.enemies) { this._removeLaser(e); if (!e.rootDetached) this.ctx.scene.remove(e.root); } this.enemies.length = 0; this.alive = 0; this.byId.clear(); this.projectiles.clear(); }
+  clear() { for (const e of this.enemies) { this._removeLaser(e); if (!e.rootDetached) this.ctx.scene.remove(e.root); this._disposeEnemy(e); } this.enemies.length = 0; this.alive = 0; this.byId.clear(); this.projectiles.clear(); }
+  // Free the GPU resources one enemy owned: every geometry still under its root plus every
+  // material made for it. Gibs handed to the effects pool are disposed when they expire.
+  _disposeEnemy(e) {
+    if (!e.root) return;
+    const seen = new Set();
+    e.root.traverse((o) => {
+      if (!(o.isMesh || o.isLine || o.isPoints)) return;
+      if (o.geometry) o.geometry.dispose();
+      const m = o.material;
+      if (!m) return;
+      for (const mm of Array.isArray(m) ? m : [m]) if (!seen.has(mm)) { seen.add(mm); mm.dispose(); }
+    });
+    if (e.mat && !seen.has(e.mat)) e.mat.dispose();
+  }
   spawn(type, pos, id = null) {
     const T = TYPES[type]; const ink = T.ink ?? INK.RED;
     const mat = makeInkMaterial({ ink, shadeScale: 0, shadeBias: 1 });
@@ -379,7 +399,7 @@ export class EnemyManager {
       if (info.source === 'katana' || info.source === 'focus') {
         const r = Math.random();
         if (r < 0.4) detach(J.armR, _v2.set(rand(-3, 3), 2, rand(-3, 3)), 0.12); else if (r < 0.7) detach(J.armL, _v2.set(rand(-3, 3), 2, rand(-3, 3)), 0.12);
-        else { detach(J.torso, _v2.set(rand(-2, 2), 2, rand(-2, 2)), 0.3); eff.fountain(e.parts.hips.getWorldPosition(new THREE.Vector3()), _up, 0.7, inkC); }
+        else { detach(J.torso, _v2.set(rand(-2, 2), 2, rand(-2, 2)), 0.3); eff.fountain((e.parts.hips || e.parts.torso).getWorldPosition(new THREE.Vector3()), _up, 0.7, inkC); }
       } else if (info.source === 'deflect' || info.source === 'blast' || -e.hp > e.maxHp * 0.6) {
         const limbs = [J.armL, J.armR, J.legL, J.legR, J.torso]; const k = e.T.boss ? 5 : randInt(1, 2);
         for (let i = 0; i < k && limbs.length; i++) { const o = limbs.splice(randInt(0, limbs.length - 1), 1)[0]; detach(o, _v2.set(rand(-3, 3), 2, rand(-3, 3)), 0.15); }
@@ -439,7 +459,7 @@ export class EnemyManager {
       this._syncHit(e);
     }
     this._separate(dt); this.projectiles.update(dt);
-    for (let i = this.enemies.length - 1; i >= 0; i--) { const e = this.enemies[i]; if (!e.alive && e.deadT > 9) { this._removeLaser(e); if (!e.rootDetached) this.ctx.scene.remove(e.root); this.enemies.splice(i, 1); } }
+    for (let i = this.enemies.length - 1; i >= 0; i--) { const e = this.enemies[i]; if (!e.alive && e.deadT > 9) { this._removeLaser(e); if (!e.rootDetached) this.ctx.scene.remove(e.root); this._disposeEnemy(e); this.enemies.splice(i, 1); } }
   }
   // --- network mirror ---
   // Compact per-enemy state the host sends every few frames; clients ease toward it.
@@ -479,7 +499,7 @@ export class EnemyManager {
       this._syncHit(e);
     }
     this.projectiles.update(dt);
-    for (let i = this.enemies.length - 1; i >= 0; i--) { const e = this.enemies[i]; if (!e.alive && e.deadT > 9) { this._removeLaser(e); if (!e.rootDetached) this.ctx.scene.remove(e.root); this.byId.delete(e.id); this.enemies.splice(i, 1); } }
+    for (let i = this.enemies.length - 1; i >= 0; i--) { const e = this.enemies[i]; if (!e.alive && e.deadT > 9) { this._removeLaser(e); if (!e.rootDetached) this.ctx.scene.remove(e.root); this._disposeEnemy(e); this.byId.delete(e.id); this.enemies.splice(i, 1); } }
   }
   // the host tells us someone died; run the gore without touching scores
   killMirror(id, info) { const e = this.byId.get(id); if (!e || !e.alive) return; const cb = this.onKill; this.onKill = null; this.kill(e, { ...info, dir: info.dir ? new THREE.Vector3().fromArray(info.dir) : _up.clone(), point: info.point ? new THREE.Vector3().fromArray(info.point) : e.center.clone() }); this.onKill = cb; }
@@ -527,7 +547,13 @@ export class EnemyManager {
     const stale = !e.path || e.pathI >= e.path.length || (e.pathT <= 0 && (!e.pathGoal || e.pathGoal.distanceTo(target) > 3.5 || !e.path.complete));
     if (stale && (e.pathT <= 0 || !e.path)) {
       e.pathT = 0.8 + rand(0, 0.6); const p = nav.findPath(b.pos, target);
-      if (p && p.length) { e.path = p; e.pathI = 0; e.pathGoal = target.clone(); while (e.pathI < p.length - 1 && Math.hypot(p[e.pathI].x - b.pos.x, p[e.pathI].z - b.pos.z) < 0.7 && Math.abs(p[e.pathI].y - b.pos.y) < 1) e.pathI++; }
+      if (p && p.length) {
+        e.path = p; e.pathI = 0; e.pathGoal = target.clone();
+        while (e.pathI < p.length - 1 && Math.hypot(p[e.pathI].x - b.pos.x, p[e.pathI].z - b.pos.z) < 0.7 && Math.abs(p[e.pathI].y - b.pos.y) < 1) e.pathI++;
+        // a partial path (goal unreachable within the search budget) is retried later,
+        // not every fraction of a second — that clustering is what caused frame hitches
+        if (!p.complete) e.pathT = 2.5 + rand(0, 1.5);
+      }
     }
     let goal = null;
     if (e.path && e.pathI < e.path.length) { const nd = e.path[e.pathI]; const hd = Math.hypot(nd.x - b.pos.x, nd.z - b.pos.z); if (hd < 0.5 && Math.abs(nd.y - b.pos.y) < 1.2) { e.pathI++; if (e.pathI < e.path.length) goal = e.path[e.pathI]; } else goal = nd; }
@@ -779,7 +805,7 @@ export class EnemyManager {
     alignYAxis(e.laser, from, _v3, 0.006 + 0.012 * charge * charge);
   }
   _hideLaser(e) { if (e.laser) e.laser.visible = false; }
-  _removeLaser(e) { if (e.laser) { this.ctx.scene.remove(e.laser); e.laser.geometry.dispose(); e.laser = null; } }
+  _removeLaser(e) { if (e.laser) { this.ctx.scene.remove(e.laser); e.laser.geometry.dispose(); e.laser.material.dispose(); e.laser = null; } }
   _fireOne(e, muzzle, pc, spread, speed, dmg, thick, P = this.ctx.player) { _d.subVectors(pc, muzzle); _d.y += rand(-0.2, 0.3); _d.normalize();
     const sp = spread * (1 + P.speed * 0.06); _d.x += rand(-sp, sp); _d.y += rand(-sp, sp); _d.z += rand(-sp, sp); _d.normalize();
     this.projectiles.fire(muzzle, _d, speed, dmg * this.mods.damage, e, INK.RED, thick); this.ctx.effects.strokeBurst(muzzle, INK.ORANGE, 4, 4, { life: 0.07, size: 0.03 });

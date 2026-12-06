@@ -88,8 +88,11 @@ export class NavGrid {
     }
     return best >= 0 ? best : bestAny;
   }
-  // A* between two world positions; returns array of Vector3 or null
-  findPath(from, to, maxExpand = 40000) {
+  // A* between two world positions; returns array of Vector3 or null.
+  // The expansion cap keeps a worst-case search (an unreachable goal exhausts the whole
+  // reachable graph) bounded to a few milliseconds; the caller gets the best partial
+  // path found so far instead of a multi-frame hitch.
+  findPath(from, to, maxExpand = 3500) {
     const start = this.nearestNode(from, 3, 3), goal = this.nearestNode(to, 4, 8);
     if (start < 0 || goal < 0) return null;
     const nodes = this.nodes, gen = this._gen, g = this._g, fromArr = this._from; const sid = ++this._searchId;
@@ -109,7 +112,7 @@ export class NavGrid {
     }
     const path = []; let n = bestN;
     while (n >= 0) { const nd = nodes[n]; path.push(new THREE.Vector3(nd.x, nd.y, nd.z)); n = fromArr[n]; }
-    path.reverse(); path.complete = found;
+    path.reverse(); path.complete = found; this._lastExpanded = expanded;
     return path;
   }
   randomNode() { return this.nodes[Math.floor(Math.random() * this.nodes.length)]; }

@@ -44,7 +44,8 @@ export class RemotePlayer {
     this.root.visible = false; this.ctx.scene.add(this.root); this.weaponIndex = -1;
     // a name tag: a little flag above the head so you know who is who
     this.tagG = new THREE.Group(); this.root.add(this.tagG); this.tagG.position.y = 2.25;
-    const flag = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.28, 0.02), makeInkMaterial({ ink: this.ink, fill: true, side: THREE.DoubleSide })); this.tagG.add(flag);
+    if (!this.tagMat) this.tagMat = makeInkMaterial({ ink: this.ink, fill: true, side: THREE.DoubleSide });
+    const flag = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.28, 0.02), this.tagMat); this.tagG.add(flag);
     this.corpse = false;
   }
   // knocked flat with some physics: the whole figure tumbles away as debris (bits come off on a
@@ -68,7 +69,18 @@ export class RemotePlayer {
   get blockRadius() { return 0; }
   setWeapon(i) {
     if (i === this.weaponIndex && this.J.gun.children.length) return; this.weaponIndex = i;
-    const gun = this.J.gun; while (gun.children.length) gun.remove(gun.children[0]);
+    const gun = this.J.gun;
+    // free the old weapon prop: remote players swap guns constantly and every swap used
+    // to leak its geometries (and any prop-only materials)
+    while (gun.children.length) {
+      const c = gun.children[0]; gun.remove(c);
+      c.traverse((o) => {
+        if (!o.isMesh) return;
+        if (o.geometry) o.geometry.dispose();
+        const m = o.material;
+        if (m && m !== this.mat && m !== this.solid) m.dispose();
+      });
+    }
     buildWeaponProp(gun, this.mat, this.solid, { weapon: WEAPON_KINDS[i] || 'rifle' });
   }
   push(snap, t) {
@@ -153,5 +165,14 @@ export class RemotePlayer {
     J.headG.rotation.x = clamp(-this.pitch, -0.7, 0.7) * 0.7;
     this.tagG.rotation.y = -this.root.rotation.y + (this.ctx.player ? Math.atan2(this.ctx.player.eye.x - this.body.pos.x, this.ctx.player.eye.z - this.body.pos.z) : 0);
   }
-  dispose() { if (this.root) this.ctx.scene.remove(this.root); this.ctx.scene.remove(this.rope); this.ctx.scene.remove(this.hook); }
+  dispose() {
+    if (this.root) {
+      this.ctx.scene.remove(this.root);
+      this.root.traverse((o) => { if ((o.isMesh || o.isLine || o.isPoints) && o.geometry) o.geometry.dispose(); });
+    }
+    this.ctx.scene.remove(this.rope); this.rope.geometry.dispose(); this.rope.material.dispose();
+    this.ctx.scene.remove(this.hook); this.hook.geometry.dispose(); this.hook.material.dispose();
+    if (this.tagMat) { this.tagMat.dispose(); this.tagMat = null; }
+    this.mat.dispose(); this.solid.dispose();
+  }
 }

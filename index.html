@@ -2,13 +2,39 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Doodle District: Ultimate</title>
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="hud"></div>
+<div id="loading">
+  <div class="loadcard">
+    <div class="loadlogo">Doodle District<span>: Ultimate</span></div>
+    <div class="loadspin" aria-hidden="true"></div>
+    <div class="loadtext">Sketching the district…</div>
+  </div>
+</div>
+<script>
+  // Boot loading page: stays up until the title screen lands in #hud. Classic script so it
+  // runs even if the game module fails — and if that happens, the error is shown here.
+  (function () {
+    var lastErr = null, t0 = Date.now();
+    window.addEventListener('error', function (e) { if (e && e.message) lastErr = e.message; });
+    function hide() { var l = document.getElementById('loading'); if (l) l.classList.add('gone'); }
+    var iv = setInterval(function () {
+      var hud = document.getElementById('hud');
+      if (hud && hud.children.length) { clearInterval(iv); setTimeout(hide, 180); }
+      else if (Date.now() - t0 > 15000) {
+        clearInterval(iv);
+        if (lastErr) { var t = document.querySelector('#loading .loadtext'); if (t) t.textContent = 'Error: ' + lastErr; }
+        else hide();
+      }
+    }, 150);
+  })();
+</script>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

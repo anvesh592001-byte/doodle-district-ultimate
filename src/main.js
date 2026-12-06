@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { InkRenderer, INK, makeInkMaterial } from './render.js';
 import { World } from './physics.js';
 import { Input } from './input.js';
+import { TouchControls } from './touch.js';
 import { buildLevel, LEVELS } from './level.js';
 import { NavGrid } from './nav.js';
 import { Effects } from './effects.js';
@@ -22,7 +23,13 @@ const canvas = document.getElementById('c');
 const R = new InkRenderer(canvas);
 const world = new World();
 const knownMap = (k) => (LEVELS.some((m) => m.key === k) ? k : 'district');
-let mapKey = knownMap(localStorage.getItem('doodle_map') || 'district');
+// Embedded WebViews (Android) can have DOM storage disabled — localStorage then
+// throws on access and would kill the whole boot. Never let storage break the game.
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* blocked: settings stay session-only */ } },
+};
+let mapKey = knownMap(store.get('doodle_map', 'district'));
 let level = buildLevel(R.scene, world, mapKey, { arena: false });
 let nav = new NavGrid(world, level.bounds, 1).build();
 let loadedKey = mapKey, arenaLoaded = false;
@@ -30,7 +37,18 @@ audio.setTune('district');
 // the map in play: solo uses the picked map, a match uses the host's choice; a rebuild wipes broken props
 function setLevel(key, on, force = false) {
   if (!force && key === loadedKey && on === arenaLoaded) return; loadedKey = key; arenaLoaded = on;
-  for (const m of level.meshes) { R.scene.remove(m); if (m.geometry) m.geometry.dispose(); if (m.traverse) m.traverse((o) => { if (o !== m && o.geometry) o.geometry.dispose(); }); }
+  // dispose the map's geometries AND materials — a leaked ShaderMaterial per map switch
+  // used to pile up over a long session
+  const levelMats = new Set();
+  for (const m of level.meshes) {
+    R.scene.remove(m);
+    m.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      const mt = o.material;
+      if (mt) for (const mm of Array.isArray(mt) ? mt : [mt]) levelMats.add(mm);
+    });
+  }
+  for (const mt of levelMats) mt.dispose();
   level.animated.length = 0; world.clear();
   level = buildLevel(R.scene, world, key, { arena: on }); nav = new NavGrid(world, level.bounds, 1).build();
   ctx.level = level; ctx.nav = nav; if (window.__game) { window.__game.level = level; window.__game.nav = nav; }
@@ -38,19 +56,22 @@ function setLevel(key, on, force = false) {
 }
 const setArena = (on) => setLevel(knownMap(net.active ? (lobby.map || mapKey) : mapKey), on);
 const input = new Input(canvas);
+const touch = new TouchControls();
+input.touch = touch;
 const hud = new HUD(document.getElementById('hud'));
+if (touch.active) hud.setTouch(true);
 const effects = new Effects(R.scene, world);
 const ctx = { scene: R.scene, camera: R.camera, world, level, nav, input, hud, effects, audio, renderer: R };
 
 // ---------------- persistent bits ----------------
-let best = Number(localStorage.getItem('doodle_best') || 0);
-let musicWanted = localStorage.getItem('doodle_music') !== '0';
-let checkpoint = Number(localStorage.getItem('doodle_checkpoint') || 0);
-let myName = (localStorage.getItem('doodle_name') || '').slice(0, 14) || 'Doodle' + Math.floor(Math.random() * 90 + 10);
-const settings = { sens: Number(localStorage.getItem('doodle_sens') || 100), invert: localStorage.getItem('doodle_invert') === '1' };
+let best = Number(store.get('doodle_best', '0'));
+let musicWanted = store.get('doodle_music', '1') !== '0';
+let checkpoint = Number(store.get('doodle_checkpoint', '0'));
+let myName = store.get('doodle_name', '').slice(0, 14) || 'Doodle' + Math.floor(Math.random() * 90 + 10);
+const settings = { sens: Number(store.get('doodle_sens', '100')), invert: store.get('doodle_invert', '') === '1' };
 function applySettings() {
   input.mouseSens = 0.0022 * settings.sens / 100; input.padSensX = 3.4 * settings.sens / 100; input.padSensY = 2.6 * settings.sens / 100; input.invertY = settings.invert;
-  localStorage.setItem('doodle_sens', String(settings.sens)); localStorage.setItem('doodle_invert', settings.invert ? '1' : '0');
+  store.set('doodle_sens', String(settings.sens)); store.set('doodle_invert', settings.invert ? '1' : '0');
 }
 // ---------------- game state ----------------
 const FFA_TARGET = 20, FFA_TIME = 600, RESPAWN = 2.5;
@@ -252,7 +273,7 @@ function startWave(n) {
   if (n <= tips().length) hud.tip(tips()[n - 1], 7);
   player.grenades = Math.min(player.maxGrenades, player.grenades + 1);
   for (let i = 0; i < 7; i++) spawnPickup(i < 5 ? 'ammo' : 'health', choose(level.pickups));
-  if (n >= 5 && n % 5 === 0 && n > checkpoint) { checkpoint = n; localStorage.setItem('doodle_checkpoint', String(n)); hud.kill('Checkpoints · Wave ' + n + ' ', 0); }
+  if (n >= 5 && n % 5 === 0 && n > checkpoint) { checkpoint = n; store.set('doodle_checkpoint', String(n)); hud.kill('Checkpoints · Wave ' + n + ' ', 0); }
 }
 function pickSpawn(type) {
   const spots = type === 'sniper' ? level.snipers : level.spawns; const pp = player.body.pos;
@@ -297,8 +318,9 @@ function updateWaves(dt) {
 // player dies (lose). The grade awards 1-3 stars recorded in the local save.
 function startCampaign(mission) {
   game.mode = 'campaign';
-  setArena(false);
-  setLevel(mission.map, false);
+  // one forced rebuild: it wipes broken props, and doing it twice (setArena + setLevel)
+  // doubled the map-switch hitch
+  setLevel(mission.map, false, true);
   resetGame();
   const c = game.campaign;
   c.active = true; c.mission = mission; c.phase = 'playing'; c.result = null; c.timer = 0;
@@ -539,7 +561,7 @@ function refreshScoreHud() {
 }
 function boardHTML(title = 'Free-for-All') {
   const rows = sortedScores();
-  return `<h3>${title}</h3>${rows.map(([id, s]) => `<div class="${id === net.id ? 'me' : ''}"><span>${s.name}${id === net.id ? ' (You)' : ''}</span><span>${s.kills}  kills · ${s.deaths} deaths</span></div>`).join('')}<div class="foot">First to ${FFA_TARGET} kills · remaining ${mmss(matchLeft)} · Lobby ${String(net.aliasCode || net.code || '').replace(/-\d+$/, '')}</div>`;
+  return `<h3>${title}</h3>${rows.map(([id, s]) => `<div class="${id === net.id ? 'me' : ''}"><span>${esc(s.name)}${id === net.id ? ' (You)' : ''}</span><span>${s.kills}  kills · ${s.deaths} deaths</span></div>`).join('')}<div class="foot">First to ${FFA_TARGET} kills · remaining ${mmss(matchLeft)} · Lobby ${String(net.aliasCode || net.code || '').replace(/-\d+$/, '')}</div>`;
 }
 function checkWin() {
   if (!net.isHost || !online() || game.over) return;
@@ -549,8 +571,8 @@ function checkWin() {
 }
 function endMatch(winner) {
   game.over = winner; game.overT = 0; game.state = 'over'; endFocus(); input.exitLock(); hud.setBoard(null);
-  const title = winner.id === net.id ? 'You Win' : (winner.name || 'Someone') + ' wins';
-  hud.setGameplayVisible(false); hud.showScreen(`<h1>${title}</h1><div class="scoreboard">${sortedScores().map(([id, s]) => `<div class="${id === net.id ? 'me' : ''}"><span>${s.name}</span><span>${s.kills}  kills · ${s.deaths} deaths</span></div>`).join('')}</div><div class="go" id="overGo">soonBackLobby…</div>`);
+  const title = winner.id === net.id ? 'You Win' : esc(winner.name || 'Someone') + ' wins';
+  hud.setGameplayVisible(false); hud.showScreen(`<h1>${title}</h1><div class="scoreboard">${sortedScores().map(([id, s]) => `<div class="${id === net.id ? 'me' : ''}"><span>${esc(s.name)}</span><span>${s.kills}  kills · ${s.deaths} deaths</span></div>`).join('')}</div><div class="go" id="overGo">soonBackLobby…</div>`);
 }
 
 // ---------------- networking ----------------
@@ -740,11 +762,11 @@ function wireSettings() {
   const sens = box.querySelector('#setSens'), out = box.querySelector('#setSensV');
   sens.addEventListener('input', () => { settings.sens = Number(sens.value); out.textContent = settings.sens + '%'; applySettings(); });
   box.querySelector('#setInv').addEventListener('change', (e) => { settings.invert = e.target.checked; applySettings(); });
-  box.querySelector('#setMus').addEventListener('change', (e) => { musicWanted = e.target.checked; localStorage.setItem('doodle_music', musicWanted ? '1' : '0'); audio.musicOn(musicWanted); });
+  box.querySelector('#setMus').addEventListener('change', (e) => { musicWanted = e.target.checked; store.set('doodle_music', musicWanted ? '1' : '0'); audio.musicOn(musicWanted); });
 }
 function wireName(box) {
   const nb = box.querySelector('#setName'); if (!nb) return;
-  nb.addEventListener('input', (e) => { myName = e.target.value.trim().slice(0, 14) || myName; localStorage.setItem('doodle_name', myName); player.name = myName; net.hostName = myName; });
+  nb.addEventListener('input', (e) => { myName = e.target.value.trim().slice(0, 14) || myName; store.set('doodle_name', myName); player.name = myName; net.hostName = myName; });
 }
 function checkpointHTML() {
   if (checkpoint < 5) return '';
@@ -853,7 +875,7 @@ function showStart() {
   hud.showScreen(html);
   const p = hud.el.panel;
   if (screen === 'main') {
-    wireSettings(); wireCheckpoints((w) => beginAtWave(w)); wireMap((k) => { mapKey = k; localStorage.setItem('doodle_map', k); showStart(); });
+    wireSettings(); wireCheckpoints((w) => beginAtWave(w)); wireMap((k) => { mapKey = k; store.set('doodle_map', k); showStart(); });
     const sb = p.querySelector('#survivalBtn'); if (sb) sb.addEventListener('click', (e) => { e.stopPropagation(); begin(); });
     const cb = p.querySelector('#campaignBtn'); if (cb) cb.addEventListener('click', (e) => { e.stopPropagation(); screen = 'campaign'; showStart(); });
     const ob = p.querySelector('#onlineBtn'); if (ob) ob.addEventListener('click', (e) => { e.stopPropagation(); screen = 'online'; showStart(); });
@@ -872,7 +894,7 @@ function showPause() {
 }
 function showClickToPlay() { hud.showScreen(`<h1>Match Start</h1><h2>Free-for-All · First to ${FFA_TARGET}  kills</h2><div class="go">Click anywhere (or press ${hud.key('confirm')} to start fighting</div>`); }
 function showDead() {
-  hud.setGameplayVisible(false); const nb = game.score > best; if (nb) { best = game.score; localStorage.setItem('doodle_best', String(best)); }
+  hud.setGameplayVisible(false); const nb = game.score > best; if (nb) { best = game.score; store.set('doodle_best', String(best)); }
   save.recordSurvival(game.wave, game.score);
   const sv = save.get().stats;
   hud.showScreen(`<h1>Eliminated</h1><div class="stats">You survived <b>${game.wave}</b>  · <b>${game.kills}</b> kills · Score: <b>${game.score}</b>${nb ? ' · <b>New Record</b>' : ` · Best: ${best}`}<br>Survival Best：Wave <b>${sv.survivalBestWave}</b>  · <b>${sv.survivalBestScore}</b> pts</div>${checkpointHTML()}${menuBtnHTML()}<div class="go">Click (or press ${hud.key('confirm')} to draw again</div>`);
@@ -913,7 +935,7 @@ function resetGame() {
   player.reset(level.playerStart); player.name = myName; player.lastHitBy = null; player.lastHit = null; enemies.mods.speed = 1; enemies.mods.damage = 1; hud.setModifier(''); hud.setBoss(null, null); game.boss = null; endFocus(); game.katanaStreak = 0;
   game.score = 0; game.kills = 0; game.combo = 0; game.wave = 0; game.intermission = 0; game.queue = []; game.time = 0; game.over = null; game.matchT = 0; hud.setScore(0, 0); hud.setTimer(''); hud.setPvpScore(null); hud.setWave(1, 0); hud.setBoard(null);
 }
-function beginCommon() { audio.init(); audio.resume(); if (!input.usingGamepad) input.requestLock(); if (musicWanted && !audio.musicPlaying) audio.musicOn(true); hud.hideScreen(); hud.setGameplayVisible(true); game.menu = false; }
+function beginCommon() { audio.init(); audio.resume(); if (!input.usingGamepad && !input.usingTouch) input.requestLock(); if (musicWanted && !audio.musicPlaying) audio.musicOn(true); hud.hideScreen(); hud.setGameplayVisible(true); game.menu = false; }
 function begin() { game.mode = 'solo'; setArena(false); beginCommon(); if (game.state === 'start' || game.state === 'dead') { resetGame(); startWave(1); } game.state = 'play'; }
 function beginAtWave(n) { game.mode = 'solo'; setArena(false); beginCommon(); resetGame(); startWave(n); game.state = 'play'; }
 function jumpToWave(n) { enemies.clear(); effects.clear(); enemies.mods.speed = 1; enemies.mods.damage = 1; endFocus(); game.intermission = 0; game.queue = []; startWave(n); hud.hideScreen(); hud.setGameplayVisible(true); game.state = 'play'; game.menu = false; audio.reelLoop(false); }
@@ -933,10 +955,10 @@ function startMatch(late, spawnIdx) {
   refreshScoreHud(); hud.message('Free-for-All', late ? 'You joined an ongoing match' : 'First to ' + FFA_TARGET + '  kills · ' + Math.round(FFA_TIME / 60) + ' min · everyone is a target', 3);
   hud.tip(`Hold <b>${hud.key('score')}</b> to view Scoreboard`, 5);
   // a match started by someone else's click cannot grab the mouse: ask for a click
-  setTimeout(() => { if (game.state === 'play' && !input.pointerLocked && !input.usingGamepad) { game.menu = true; showClickToPlay(); } }, 250);
+  setTimeout(() => { if (game.state === 'play' && !input.pointerLocked && !input.usingGamepad && !input.usingTouch) { game.menu = true; showClickToPlay(); } }, 250);
 }
 function pause() { if ((game.state !== 'play' && !(game.state === 'dying' && online())) || game.menu) return; if (!online()) game.state = 'pause'; game.menu = true; showPause(); audio.reelLoop(false); }
-function resume() { if (online()) { game.menu = false; if (game.state === 'dying' && game.respawnT <= 0) game.respawnArm = input.lastActive; hud.hideScreen(); hud.setGameplayVisible(true); if (!input.usingGamepad) input.requestLock(); return; } begin(); }
+function resume() { if (online()) { game.menu = false; if (game.state === 'dying' && game.respawnT <= 0) game.respawnArm = input.lastActive; hud.hideScreen(); hud.setGameplayVisible(true); if (!input.usingGamepad && !input.usingTouch) input.requestLock(); return; } begin(); }
 Object.assign(window.__game, { startWave, updateWaves, begin, beginAtWave, jumpToWave, resetGame, spawnPickup, focusCandidate, enterFocus, pickSpawn, startMatch, createLobby, joinLobby, quickPlay, leaveOnline, hostStart });
 hud.onScreenClick = () => {
   const st = game.state;
@@ -949,8 +971,8 @@ hud.onScreenClick = () => {
   if ((st === 'play' || st === 'dying') && game.menu) { resume(); return; }
   if (st === 'pause' || st === 'dead') resume();
 };
-canvas.addEventListener('click', () => { if (game.state === 'play' && !game.menu && !input.pointerLocked && !input.usingGamepad) input.requestLock(); });
-input.onLockChange = (locked) => { if (!locked && (game.state === 'play' || (game.state === 'dying' && online())) && !game.menu && !input.usingGamepad) pause(); };
+canvas.addEventListener('click', () => { if (game.state === 'play' && !game.menu && !input.pointerLocked && !input.usingGamepad && !input.usingTouch) input.requestLock(); });
+input.onLockChange = (locked) => { if (!locked && (game.state === 'play' || (game.state === 'dying' && online())) && !game.menu && !input.usingGamepad && !input.usingTouch) pause(); };
 input.onDeviceChange = (pad) => { hud.setDevice(pad); hud.setWeapon(player.weapon.name, player.weapon.hint); };
 window.addEventListener('pagehide', () => { if (net.active) net.leave(); });
 // browsers only let audio start on a gesture; any press wakes the context if it went to sleep
@@ -959,10 +981,22 @@ hud.setDevice(input.usingGamepad); applySettings(); hud.setWeapon(player.weapon.
 
 // ---------------- loop ----------------
 let last = performance.now(), boardToggle = false, lockTipT = 0.5, musicHealT = 2;
-function tick(now) { requestAnimationFrame(tick); step(now); }
+// one thrown frame used to freeze the game forever: the rAF chain kept running but the
+// render after the throw never happened. Errors are logged (throttled) and the frame is
+// still presented so a single bug degrades into a hiccup, not a stuck screen.
+let lastStepErr = 0;
+function safeStep(now) {
+  try { step(now); } catch (err) {
+    last = now;
+    const t = performance.now();
+    if (t - lastStepErr > 2000) { lastStepErr = t; console.error('step() error', err); }
+    try { R.render(game.time, {}); } catch (e) { /* renderer also broken: try again next frame */ }
+  }
+}
+function tick(now) { requestAnimationFrame(tick); safeStep(now); }
 // browsers starve animation frames in hidden tabs; a host that alt-tabs would freeze everyone's
 // match, so a coarse timer runs extra steps (never extra frame chains) while that happens
-setInterval(() => { if (net.active && performance.now() - last > 300) step(performance.now()); }, 250);
+setInterval(() => { if (net.active && performance.now() - last > 300) safeStep(performance.now()); }, 250);
 function step(now) {
   // never more than 50 ms a step: a bigger jump (a tab coming back) makes the springs in the view model fly apart
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -971,12 +1005,13 @@ function step(now) {
   if (st === 'start' || st === 'pause' || st === 'dead' || st === 'over') { if (input.pressed('jump') || input.pressed('confirm') || (st === 'pause' && input.pressed('pause'))) hud.onScreenClick(); }
   else if ((st === 'play' || (st === 'dying' && online())) && input.pressed('pause')) { if (game.menu) resume(); else { pause(); input.exitLock(); } }
   else if ((st === 'play' || st === 'dying') && game.menu && (input.pressed('jump') || input.pressed('confirm'))) resume();
-  if (input.pressed('music')) { musicWanted = !musicWanted; localStorage.setItem('doodle_music', musicWanted ? '1' : '0'); audio.musicOn(musicWanted); hud.tip(musicWanted ? 'Music on' : 'Music off', 1.5); }
+  if (input.pressed('music')) { musicWanted = !musicWanted; store.set('doodle_music', musicWanted ? '1' : '0'); audio.musicOn(musicWanted); hud.tip(musicWanted ? 'Music on' : 'Music off', 1.5); }
   if (online() && playing) {
     if (input.usingGamepad && input.pressed('score')) boardToggle = !boardToggle;
     const want = ((input.down('score') && !input.usingGamepad) || boardToggle) && !game.menu; if (want !== !hud.el.board.hidden) hud.setBoard(want ? boardHTML() : null);
   } else boardToggle = false;
-  if (st === 'play' && !game.menu && !input.pointerLocked && !input.usingGamepad) { lockTipT -= dt; if (lockTipT <= 0) { lockTipT = 2.5; hud.tip('Click the screen to lock the mouse', 2); } }
+  if (st === 'play' && !game.menu && !input.pointerLocked && !input.usingGamepad && !input.usingTouch) { lockTipT -= dt; if (lockTipT <= 0) { lockTipT = 2.5; hud.tip('Click the screen to lock the mouse', 2); } }
+  touch.setVisible(!game.menu && (st === 'play' || st === 'dying'));
   let scale = 1;
   if (game.hitstopT > 0) { game.hitstopT -= dt; scale = game.hitstopScale; }
   else if (game.focus.active) scale = FOCUS_SCALE;
