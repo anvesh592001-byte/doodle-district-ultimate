@@ -2,13 +2,57 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Doodle District: Ultimate</title>
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="stylesheet" href="./style.css">
+<style>
+  /* critical boot styles — inline so the loading page renders even if style.css fails */
+  #loading { position: fixed; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center; background: #f6f3e6; color: #1a30c0; text-align: center; transition: opacity .35s ease; }
+  #loading.gone { opacity: 0; pointer-events: none; }
+  #loading .loadlogo { font-size: clamp(26px, 5vw, 46px); font-weight: 800; transform: rotate(-1deg); }
+  #loading .loadlogo span { color: #d02030; }
+  #loading .loadspin { width: 54px; height: 54px; margin: 20px auto 12px; border: 5px solid rgba(26,48,192,.22); border-top-color: #1a30c0; border-radius: 50%; animation: loadspin .85s linear infinite; }
+  @keyframes loadspin { to { transform: rotate(360deg); } }
+  #loading .loadtext { font-size: 15px; opacity: .8; max-width: 86vw; word-break: break-word; }
+</style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="hud"></div>
+<div id="loading">
+  <div class="loadcard">
+    <div class="loadlogo">Doodle District<span>: Ultimate</span></div>
+    <div class="loadspin" aria-hidden="true"></div>
+    <div class="loadtext">Sketching the district…</div>
+  </div>
+</div>
+<script>
+  // Boot loading page. Rules: it NEVER disappears until the title screen actually lands
+  // in #hud — a blank screen is unacceptable. Any JS error is shown here immediately.
+  (function () {
+    var t0 = Date.now(), finished = false;
+    function setText(msg) { var t = document.querySelector('#loading .loadtext'); if (t) t.textContent = msg; }
+    function fail(msg) {
+      if (finished) return;
+      setText('Error: ' + msg);
+      var l = document.getElementById('loading'); if (l) l.classList.remove('gone');
+    }
+    window.addEventListener('error', function (e) { if (e && e.message) fail(e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + (e.lineno || '') + ')' : '')); });
+    window.addEventListener('unhandledrejection', function (e) { if (e && e.reason) fail(String(e.reason && e.reason.message || e.reason)); });
+    var iv = setInterval(function () {
+      var hud = document.getElementById('hud');
+      if (hud && hud.children.length) {
+        finished = true; clearInterval(iv);
+        setText('Sketching the district…');
+        var l = document.getElementById('loading'); if (l) l.classList.add('gone');
+      } else if (!finished) {
+        var s = (Date.now() - t0) / 1000;
+        if (s > 8) setText('Still loading… (' + Math.round(s) + 's) — if this keeps up, something failed to load');
+      }
+    }, 150);
+  })();
+</script>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

@@ -30,23 +30,39 @@ join a match already in progress. The host's browser keeps score; each player ru
 
 ## Controls
 
-| Action | Mouse + keyboard | PS5 controller |
-| --- | --- | --- |
-| Move / look / sprint | WASD, mouse, Shift | L stick, R stick, L3 |
-| Fire / slash | LMB | R2 |
-| Aim / block (katana) | RMB | L2 |
-| Jump, wall jump, double jump | Space | ✕ |
-| Slide, air dash | C / Ctrl (X, Alt) | ○ |
-| Grapple (hold to reel) | Q / E | L1 |
-| Quick katana slash | F | R1 |
-| Reload | R | □ |
-| Grenade (hold to throw further) | G | R3 or d-pad up |
-| Katana dash (gauge lit) | both mouse buttons or X | L2 + R2 |
-| Weapons | 1-4 / wheel | △, d-pad |
-| Scoreboard (online) | Tab | Create |
-| Menu | Esc | Options |
+| Action | Mouse + keyboard | PS5 controller | Touch screen |
+| --- | --- | --- | --- |
+| Move / look / sprint | WASD, mouse, Shift | L stick, R stick, L3 | Left stick, drag the right side, full stick |
+| Fire / slash | LMB | R2 | FIRE |
+| Aim / block (katana) | RMB | L2 | AIM |
+| Jump, wall jump, double jump | Space | ✕ | JUMP |
+| Slide, air dash | C / Ctrl (X, Alt) | ○ | CROUCH / DASH |
+| Grapple (hold to reel) | Q / E | L1 | HOOK |
+| Quick katana slash | F | R1 | SLASH |
+| Reload | R | □ | RELOAD |
+| Grenade (hold to throw further) | G | R3 or d-pad up | NADE |
+| Katana dash (gauge lit) | both mouse buttons or X | L2 + R2 | DASH |
+| Weapons | 1-4 / wheel | △, d-pad | SWAP |
+| Scoreboard (online) | Tab | Create | SCORE |
+| Menu | Esc | Options | II |
 
-On-screen hints follow whichever device you touched last.
+On-screen hints follow whichever device you touched last. Phones and tablets get the
+on-screen stick, look pad and buttons automatically (see `src/touch.js`).
+
+## Android APK (Flutter)
+
+A Flutter app in [`android_app/`](android_app/) wraps the web build in a fullscreen
+landscape WebView. The APK is only ever produced as a file — never served through the
+browser:
+
+```bash
+./android_app/build_apk.sh
+# → android_app/build/app/outputs/flutter-apk/app-release.apk
+```
+
+or run the **Build Android APK** GitHub Actions workflow
+(`.github/workflows/build-apk.yml`), which uploads the APK as the `doodle-district-apk`
+artifact. Full details in [`android_app/README.md`](android_app/README.md).
 
 ## Weapons and gear
 
